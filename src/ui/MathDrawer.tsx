@@ -1,0 +1,102 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { deg } from '../astro/format';
+import { derive, type Section } from '../astro/derive';
+import { buildFigure, infoOf } from '../astro/figures';
+import { act, compute, isHidden, useStore } from '../store';
+import { Tex } from './bits';
+
+/** Follows the inputs at once, but at most ten times a second while time is running. */
+function useCalm() {
+  const pick = () => { const { phi, dec, ra, lst, az, pole, object } = useStore.getState(); return { phi, dec, ra, lst, az, pole, sun: object === 'sun' }; };
+  const [v, setV] = useState(pick), last = useRef(0), timer = useRef(0);
+  useEffect(() => useStore.subscribe(() => {
+    const go = () => { last.current = performance.now(); timer.current = 0; setV((o) => { const n = pick(); return JSON.stringify(n) === JSON.stringify(o) ? o : n; }); };
+    const wait = 100 - (performance.now() - last.current);
+    if (wait <= 0) go(); else if (!timer.current) timer.current = window.setTimeout(go, wait);
+  }), []);
+  return v;
+}
+const point = (arcs: string[]) => ({ onPointerEnter: () => act.focus(arcs), onPointerLeave: () => act.focus([]), onFocus: () => act.focus(arcs), onBlur: () => act.focus([]) });
+
+export function MathDrawer() { return useStore((s) => s.mode === 'figures') ? <FigureMath /> : <SkyMath />; }
+
+function Drawer({ about, children }: { about: string; children: React.ReactNode }) {
+  return (
+    <aside className="panel w-[396px] border-l border-line px-4 pb-6 pt-3" aria-label="Math bridge">
+      <header className="flex items-start justify-between gap-2">
+        <div><h2 className="text-lg leading-tight">Math bridge</h2><p className="text-muted">{about}</p></div>
+        <button className="btn quiet -mr-2 max-[899px]:hidden" onClick={() => act.panel('math')} title="Hide the maths (M)">Hide</button>
+      </header>
+      {children}
+    </aside>
+  );
+}
+function Steps({ list, hidden, open }: { list: Section[]; hidden: boolean; open: number }) {
+  return (
+    <div className="mt-3">
+      {list.map((s, i) => (
+        <details key={s.id} className="fold border-t border-line py-1" open={i < open}>
+          <summary {...point(s.arcs)}>{s.title}</summary>
+          <div className="grid gap-2 pb-2" onPointerEnter={() => act.focus(s.arcs)} onPointerLeave={() => act.focus([])}>
+            <Tex block t={s.tex} />
+            {hidden ? <p className="text-muted">The worked numbers appear once you check your answer.</p> : <ol className="grid gap-2">
+              {s.steps.map((x, j) => <li key={j}>{x.say && <p className="text-muted">{x.say}</p>}<Tex block t={x.tex} /></li>)}
+            </ol>}
+            {s.note && !hidden && <p>{s.note}</p>}
+          </div>
+        </details>
+      ))}
+    </div>
+  );
+}
+function FigureMath() {
+  const fig = useStore((s) => s.fig), f = useMemo(() => buildFigure(fig), [fig]);
+  return (
+    <Drawer about="Point at a row to find it in the figure.">
+      <div className="mt-3">
+        {f.facts.map((x) => <button key={x.tex ?? x.name} type="button" className={`part ${x.frame ? 'k-' + x.frame : ''}`} {...point(x.ids)}><i />{x.tex ? <Tex t={x.tex} /> : <span className="text-ink">{x.name}</span>}<span className="text-base font-semibold">{x.value}</span></button>)}
+      </div>
+      <p className="mt-2 border-t border-line pt-2">{f.note}</p>
+      <Steps key={infoOf(fig.id).id} list={f.sections} hidden={false} open={2} />
+    </Drawer>
+  );
+}
+
+function SkyMath() {
+  const v = useCalm(), hidden = useStore(isHidden);
+  const { tri: t, H, A } = compute(v.phi, v.dec, v.ra, v.lst, v.az, v.pole);
+  const m = v.pole === 'NCP' ? '-' : '+', q = (x: number | null) => (hidden ? '?' : x === null ? 'none' : deg(x));
+  const rows: [string, string, string, string, string][] = [
+    ['PZ', 'side PZ', `90^\\circ${m}\\varphi`, deg(t.PZ), ''],
+    ['PX', 'side PX', `90^\\circ${m}\\delta`, deg(t.PX), 'k-ha'],
+    ['ZX', 'side ZX', `90^\\circ-h = z`, q(t.ZX), 'k-hor'],
+    ['angP', 'angle P', H > 180 ? '360^\\circ-H' : 'H', deg(t.P), 'k-ha'],
+    ['angZ', 'angle Z', azText(v.az, v.pole, t.west), q(t.Z), 'k-hor'],
+    ['angX', 'angle X', 'q', q(t.X), 'k-x'],
+  ];
+  return (
+    <Drawer about="Point at a row to find its arc on the sphere.">
+      <div className="mt-3">
+        {rows.map(([id, name, tex, val, k]) => (
+          <button key={id} type="button" className={`part ${k}`} {...point([id])}>
+            <i /><span><span className="mr-2 inline-block w-14 text-ink">{name}</span><Tex t={tex} /></span><span className="text-base font-semibold">{val}</span>
+          </button>
+        ))}
+      </div>
+      {!hidden && t.degenerate !== 'none' && <p className="mt-2 border-t border-line pt-2">{NOTES[t.degenerate]}</p>}
+      <p className="sr-only">Azimuth {hidden ? 'hidden' : deg(A)}</p>
+      <Steps list={derive(v)} hidden={hidden} open={1} />
+    </Drawer>
+  );
+}
+/** The interior angle at Z, written in the azimuth that is on display. */
+function azText(az: 'N' | 'S', pole: 'NCP' | 'SCP', west: boolean): string {
+  const A = `A_{\\mathrm ${az}}`, same = (az === 'N') === (pole === 'NCP'), after = (az === 'N') === west;
+  return same ? (after ? `360^\\circ-${A}` : A) : after ? `${A}-180^\\circ` : `180^\\circ-${A}`;
+}
+const NOTES: Record<string, string> = {
+  meridian: 'X is on the meridian. The triangle has closed up into one arc, so its sides simply add or subtract.',
+  'pole-at-zenith': 'P and Z coincide, side PZ is 0°, and there is no angle at Z. Altitude equals declination in size.',
+  'star-at-zenith': 'X is at the zenith or the nadir. No vertical circle is singled out, so azimuth has no value.',
+  'star-at-pole': 'X is at a celestial pole. It does not move, and its hour angle has no value.',
+};

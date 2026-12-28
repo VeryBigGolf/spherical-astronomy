@@ -1,0 +1,193 @@
+{
+ "signature": "The sky is a photographic plate: in light mode the real Hipparcos stars are printed as a negative, black dots on silver-grey gelatin, and every coordinate frame is one annotation ink drawn over it. Dark mode is the positive print of the same plate.",
+ "refusals": [
+  "No glow, bloom or gradient on the sphere: a lit effect would hide whether an arc is above or below the horizon.",
+  "No arc, plane or label that has no symbol in the equations: decoration here is misinformation.",
+  "No frame hue on buttons or chrome: a colour always names a coordinate frame."
+ ],
+ "deliberate": {
+  "palette-competing": "Five annotation inks must be told apart at a glance: each names one coordinate frame, and each always carries a printed symbol.",
+  "colour-gradient": "Not a gradient: two flat shapes (a needle and its head) that make the index line of a setting circle on a native range thumb.",
+  "image-emoji-icons": "Aries and Libra signs are the standard symbols of the equinox points in astronomy; they are forced to text style, never emoji."
+ },
+ "name": "PZX",
+ "subject": "A 3D celestial sphere for olympiad astronomy students that ties every arc to the term it stands for in the spherical-triangle equations.",
+ "type": {
+  "display": {
+   "family": "National Park Variable",
+   "fallback": "'Trebuchet MS', sans-serif",
+   "source": "@fontsource-variable/national-park, SIL OFL 1.1"
+  },
+  "text": {
+   "family": "National Park Variable",
+   "fallback": "'Trebuchet MS', sans-serif",
+   "source": "@fontsource-variable/national-park, SIL OFL 1.1"
+  },
+  "mono": {
+   "family": "KaTeX_Main",
+   "fallback": "'Times New Roman', serif",
+   "source": "katex, MIT (fonts OFL): mathematical symbols only"
+  },
+  "sizes": [
+   13,
+   14,
+   16,
+   20,
+   28
+  ],
+  "base": 14,
+  "leading": {
+   "text": 1.45,
+   "display": 1.15
+  },
+  "measure": 60,
+  "fluid_from": 36
+ },
+ "color": {
+  "palette": {
+   "harmony": "polychrome with a fixed key",
+   "source": "annotated glass photographic plates: silver-grey gelatin, iron-black stars, and the coloured inks used to mark them",
+   "ground": {
+    "hue": 70,
+    "chroma": 0.004,
+    "lightness": 0.915,
+    "lightness_dark": 0.205
+   },
+   "surface": {
+    "hue": 70,
+    "chroma": 0.006,
+    "lightness": 0.945,
+    "lightness_dark": 0.24
+   },
+   "ink": {
+    "hue": 60,
+    "chroma": 0.012,
+    "lightness": 0.23
+   },
+   "primary": {
+    "hue": 30,
+    "chroma": 0.18,
+    "lightness": 0.52
+   },
+   "secondary": {
+    "hue": 250,
+    "chroma": 0.12,
+    "lightness": 0.46
+   },
+   "highlight": {
+    "hue": 88,
+    "chroma": 0.1,
+    "lightness": 0.86
+   }
+  },
+  "semantic": {
+   "good": 150,
+   "warn": 75,
+   "bad": 10,
+   "info": 250
+  },
+  "chart": 0,
+  "modes": [
+   "light",
+   "dark"
+  ],
+  "extra": {
+   "paper": {
+    "light": {
+     "hue": 70,
+     "chroma": 0.003,
+     "lightness": 0.985
+    },
+    "dark": {
+     "hue": 70,
+     "chroma": 0.006,
+     "lightness": 0.265
+    }
+   },
+   "f-hor": {
+    "light": {
+     "hue": 155,
+     "chroma": 0.1,
+     "lightness": 0.44
+    },
+    "dark": {
+     "hue": 155,
+     "chroma": 0.1,
+     "lightness": 0.78
+    }
+   },
+   "f-ha": {
+    "light": {
+     "hue": 252,
+     "chroma": 0.13,
+     "lightness": 0.46
+    },
+    "dark": {
+     "hue": 252,
+     "chroma": 0.115,
+     "lightness": 0.75
+    }
+   },
+   "f-cel": {
+    "light": {
+     "hue": 340,
+     "chroma": 0.14,
+     "lightness": 0.46
+    },
+    "dark": {
+     "hue": 340,
+     "chroma": 0.12,
+     "lightness": 0.76
+    }
+   },
+   "f-ecl": {
+    "light": {
+     "hue": 72,
+     "chroma": 0.1,
+     "lightness": 0.48
+    },
+    "dark": {
+     "hue": 72,
+     "chroma": 0.12,
+     "lightness": 0.8
+    }
+   },
+   "f-x": {
+    "light": {
+     "hue": 30,
+     "chroma": 0.18,
+     "lightness": 0.52
+    },
+    "dark": {
+     "hue": 30,
+     "chroma": 0.16,
+     "lightness": 0.72
+    }
+   }
+  }
+ },
+ "space": {
+  "base": 4,
+  "steps": [
+   1,
+   2,
+   3,
+   4,
+   6,
+   8,
+   12
+  ]
+ },
+ "radius": {
+  "sm": 3,
+  "md": 5
+ },
+ "shadow": "none",
+ "motion": {
+  "press": 80,
+  "fast": 150,
+  "base": 200,
+  "slow": 320,
+  "ease": "cubic-bezier(.2,.8,.2,1)"
+ }
+}
