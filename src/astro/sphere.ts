@@ -247,3 +247,20 @@ export function dayOfSunLongitude(lon: number, from: number): number {
   for (let i = 0; i < 6; i++) d += norm180(lon - sunLongitude(d)) / 0.98564736;
   return d;
 }
+
+/* ---------- galactic coordinates (IAU 1958 system, J2000) ---------- */
+/** The north galactic pole, and the galactic longitude of the north celestial pole. */
+export const GALAXY = { ra: 192.85948, dec: 27.12825, ncp: 122.93192 };
+export function equToGal(ra: number, dec: number): { l: number; b: number } {
+  const { ra: a0, dec: d0, ncp } = GALAXY, x = ra - a0;
+  return { b: asind(sind(dec) * sind(d0) + cosd(dec) * cosd(d0) * cosd(x)), l: norm360(ncp - atan2d(cosd(dec) * sind(x), sind(dec) * cosd(d0) - cosd(dec) * sind(d0) * cosd(x))) };
+}
+export function galToEqu(l: number, b: number): { ra: number; dec: number } {
+  const { ra: a0, dec: d0, ncp } = GALAXY, x = ncp - l;
+  return { dec: asind(sind(b) * sind(d0) + cosd(b) * cosd(d0) * cosd(x)), ra: norm360(a0 + atan2d(cosd(b) * sind(x), sind(b) * cosd(d0) - cosd(b) * sind(d0) * cosd(x))) };
+}
+/** Hour angle at which a body of this declination has the altitude h, west of the meridian; null when it never has. */
+export function hourAngleAt(h: number, dec: number, phi: number): number | null {
+  const c = (sind(h) - sind(phi) * sind(dec)) / (cosd(phi) * cosd(dec));
+  return Math.abs(c) > 1 || !Number.isFinite(c) ? null : acosd(c);
+}

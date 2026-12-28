@@ -57,18 +57,16 @@ export function buildLabels(s: State, L: Show, c: Computed, g: Shapes, hidden: b
     }
     if (L.poles && s.mode === 'learn' && s.topic === 'turning' && s.step === 0) push({ id: 'phi', at: sweepPick(g.lift), tex: '\\phi', text: '= ' + deg(Math.abs(phi), 1), rank: 2 });
     if (L.dec || L.H) {
-      if (L.dec && Math.abs(dec) > 1) push({ id: 'dec', at: sweepPick(g.dec), tex: '\\delta', text: '= ' + deg(dec, 1), frame: 'ha', rank: 3 });
-      if (L.H && c.H > 1 && c.H < 359) push({ id: 'H', at: sweepPick(g.H), tex: 'H', text: '= ' + hour(c.H), frame: 'ha', rank: 3 });
+      if (L.dec && Math.abs(dec) > 1) push({ id: 'dec', at: sweepPick(g.dec), tex: '\\delta', text: ask === 'sun' ? '= ?' : '= ' + deg(dec, 1), frame: 'ha', rank: 3 });
+      if (L.H && c.H > 1 && c.H < 359) push({ id: 'H', at: sweepPick(g.H), tex: 'H', text: ask === 'hourangle' || ask === 'twilight' ? '= ?' : '= ' + hour(c.H), frame: 'ha', rank: 3 });
     }
   }
-  if (values && L.cel && !hidden) {
-    push({ id: 'ra', at: sweepPick(g.ra), tex: '\\alpha', text: '= ' + hour(s.ra), frame: 'cel', rank: 4, dim: tri });
-    push({ id: 'lst', at: sweepPick(g.lst), tex: '\\mathrm{LST}', text: '= ' + hour(s.lst), frame: 'cel', rank: 4, dim: tri });
-  }
-  if (L.ecl || L.cel) push({ id: 'aries', at: [scale(g.aries, L.cel ? 1.09 : 1)], text: '♈\uFE0E', frame: 'ecl', rank: 2, strong: true });
+  if (values && L.ra && (!hidden || ask === 'hourangle')) push({ id: 'ra', at: sweepPick(g.ra), tex: '\\alpha', text: '= ' + hour(s.ra), frame: 'cel', rank: 4, dim: tri });
+  if (values && L.lst && (!hidden || ask === 'hourangle')) push({ id: 'lst', at: sweepPick(g.lst), tex: '\\mathrm{LST}', text: '= ' + hour(s.lst), frame: 'cel', rank: 4, dim: tri });
+  if (L.ecl || L.ra || L.lst) push({ id: 'aries', at: [scale(g.aries, L.lst ? 1.09 : 1)], text: '♈\uFE0E', frame: 'ecl', rank: 2, strong: true });
   if (L.ecl) {
     push({ id: 'libra', at: [scale(g.aries, -1)], text: '♎\uFE0E', frame: 'ecl', rank: 2, strong: true });
-    if (values && !hidden) {
+    if (values && L.eclXY && (!hidden || ask === 'sun')) {
       push({ id: 'lon', at: sweepPick(g.lon), tex: '\\lambda', text: '= ' + deg(c.ecl.lon, 1), frame: 'ecl', rank: 4, dim: tri });
       if (Math.abs(c.ecl.lat) > 1) push({ id: 'lat', at: sweepPick(g.lat), tex: '\\beta', text: '= ' + deg(c.ecl.lat, 1), frame: 'ecl', rank: 4, dim: tri });
     }
@@ -93,7 +91,7 @@ export function buildLabels(s: State, L: Show, c: Computed, g: Shapes, hidden: b
   const M = (x: number): Vec3 => [0, -Math.sin((x * Math.PI) / 180), Math.cos((x * Math.PI) / 180)];
   if (values && L.names) {
     if (L.equator) push({ id: 'nEq', at: near((h) => hadecToVec(h, 0, phi), [20, 45, 70, 110, 250, 290, 315, 340, 140, 220]), text: paper ? 'Equator' : 'Celestial equator', frame: 'ha', rank: 8, optional: true, front: true, dim: tri });
-    if (!paper && L.meridian) push({ id: 'nMer', at: near(M, [-140, -115, 25, 45, 65, 115, 140]), text: 'Meridian', rank: 8, optional: true, front: true, dim: tri });
+    if (!paper && L.meridian) push({ id: 'nMer', at: near(M, [-140, -115, 25, 45, 65, 115, 140]), text: 'Meridian', rank: L.mark === 'meridian' ? 2 : 8, optional: L.mark !== 'meridian', strong: L.mark === 'meridian', front: true, dim: tri });
     push({ id: 'nHor', at: near((a) => altazToVec(0, a), [200, 225, 250, 290, 315, 340, 20, 45, 70, 110, 135, 160]), text: 'Horizon', frame: 'hor', rank: 7, optional: true, front: true, dim: tri });
     if (L.prime && !tri && !paper) push({ id: 'nPV', at: near((a) => add(scale([-1, 0, 0], Math.cos((a * Math.PI) / 180)), scale([0, 0, 1], Math.sin((a * Math.PI) / 180))), [25, 45, 65, 115, 135, 155]), text: 'Prime vertical', frame: 'hor', rank: 9, optional: true, front: true });
     if (L.ecl) push({ id: 'nEc', at: g.eclNames, text: 'Ecliptic', frame: 'ecl', rank: 8, optional: true, front: true, dim: tri });

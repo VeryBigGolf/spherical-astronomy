@@ -48,7 +48,7 @@ export function derive(i: Inputs): Section[] {
     steps: [
       { say: 'Two sides and the angle between them (at P) give the third side.', tex: lines(`\\cos(${cZX}) ={}& \\cos(${cPZ})\\cos(${cPX})`, `&+\\sin(${cPZ})\\sin(${cPX})\\cos ${sH}`) },
       { say: N ? 'Each co-angle turns sine into cosine.' : 'With the south pole as P both cosines change sign, so their product does not.', tex: `\\sin ${sh}=\\sin ${f}\\sin ${sd}+\\cos ${f}\\cos ${sd}\\cos ${sH}` },
-      { say: 'Put the numbers in.', tex: lines(`\\sin ${sh} ={}& \\sin ${p(phi, 'phi')}\\sin ${p(dec, 'ha')}`, `&+\\cos ${p(phi, 'phi')}\\cos ${p(dec, 'ha')}\\cos ${p(H, 'ha')}`, `={}& ${n(t1)} ${t2 < 0 && n(t2)[0] === '-' ? '-' : '+'} ${n(Math.abs(t2))} = ${n(t1 + t2)}`) },
+      { say: 'Put the numbers in.', tex: lines(`\\sin ${sh} ={}& \\sin ${p(phi, 'phi')}\\sin ${p(dec, 'ha')}`, `&+\\cos ${p(phi, 'phi')}\\cos ${p(dec, 'ha')}`, `&\\quad\\times\\cos ${p(H, 'ha')}`, `={}& ${n(t1)} ${t2 < 0 && n(t2)[0] === '-' ? '-' : '+'} ${n(Math.abs(t2))} = ${n(t1 + t2)}`) },
       { tex: `${sh} = \\arcsin(${n(t1 + t2)}) = ${c('hor', d(h))}` },
     ],
     note: 'cos(360° − H) = cos H, so east and west of the meridian share one formula. Altitude never needs a quadrant check: it lies between −90° and 90°.',
@@ -194,6 +194,16 @@ export function azimuthFromAngle(az: AzConvention, pole: PoleChoice, west: boole
   const same = (az === 'N') === (pole === 'NCP');
   if (same) return norm360((az === 'N') === west ? 360 - Z : Z);
   return norm360((az === 'N') === west ? 180 + Z : 180 - Z);
+}
+
+/** The two triangles of twilight, with numbers. */
+export function deriveTwilight(phi: number, dec: number, dip = 18): Step[] {
+  const { phi: f, dec: sd, H } = SYM, k = (sind(-dip) - sind(phi) * sind(dec)) / (cosd(phi) * cosd(dec)), one = -tand(phi) * tand(dec), H1 = Math.acos(one) * 180 / Math.PI, H2 = Math.acos(k) * 180 / Math.PI;
+  return [
+    { say: 'Sunset: ZS₁ = 90°.', tex: lines(`\\cos ${H}_1&=-\\tan ${f}\\tan ${sd}=${n(one)}`, `${H}_1&=${c('ha', d(H1))}`) },
+    { say: `Dark: ZS₂ = 90° + ${dip}° = ${90 + dip}°.`, tex: lines(`\\cos ${H}_2&=\\frac{\\cos ${90 + dip}^\\circ-\\sin ${f}\\sin ${sd}}{\\cos ${f}\\cos ${sd}}`, `&=${n(k)}`, `${H}_2&=${c('ha', d(H2))}`) },
+    { say: 'One degree is 4 minutes.', tex: `\\Delta t=4\\,(${H}_2-${H}_1)=${n((H2 - H1) * 4, 1)}\\ \\text{min}` },
+  ];
 }
 
 const sub = (x: number) => (n(x)[0] === '-' ? '+' : '-') + n(Math.abs(x));

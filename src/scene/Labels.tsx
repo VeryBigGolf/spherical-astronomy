@@ -10,6 +10,8 @@ import type * as THREE from 'three';
 import type { Vec3 } from '../astro/sphere';
 import { fold, nearness, rimOnScreen, UNI } from './fold';
 import { project } from './Rig';
+import { act } from '../store';
+import { wordAt } from '../words';
 
 export interface Label {
   id: string;
@@ -39,8 +41,10 @@ const cache = new Map<string, string>();
 const math = (t: string) => { let h = cache.get(t); if (!h) { h = katex.renderToString(t, { throwOnError: false, output: 'html' }); cache.set(t, h); } return h; };
 
 const Tag = memo(function Tag({ l }: { l: Label }) {
+  /* a name on the sphere can be tapped for its meaning; the word list has the same text for the keyboard */
+  const word = wordAt(l.id);
   return (
-    <div data-label={l.id} data-size={(l.tex ?? '') + '|' + (l.text?.length ?? 0) + (l.strong ? 'b' : '')} className={`tag ${l.frame ? 'k-' + l.frame : ''} ${l.strong ? 'strong' : ''} ${l.along ? 'inline' : ''}`}>
+    <div data-label={l.id} onClick={word ? () => act.word(word.id) : undefined} title={word ? `What is this? ${word.name}` : undefined} data-size={(l.tex ?? '') + '|' + (l.text?.length ?? 0) + (l.strong ? 'b' : '')} className={`tag ${l.frame ? 'k-' + l.frame : ''} ${l.strong ? 'strong' : ''} ${l.along ? 'inline' : ''} ${word ? 'word' : ''}`}>
       {l.tex && <span dangerouslySetInnerHTML={{ __html: math(l.tex) }} />}
       {l.text && <span className="num">{l.text}</span>}
     </div>

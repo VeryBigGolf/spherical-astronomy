@@ -1,17 +1,19 @@
 /** One topic, one idea at a time. Only the sliders that this idea needs are here. */
 import { Fragment, useEffect, useMemo, useRef } from 'react';
-import { deg, duration } from '../astro/format';
+import { deg, duration, hms, num } from '../astro/format';
 import { read } from '../astro/mount';
 import { onPage } from '../astro/page';
-import { add, cosd, cross, hadecToVec, scale, sind, type Vec3, unit } from '../astro/sphere';
+import { add, cosd, cross, eclToEqu, equToGal, hadecToVec, scale, sind, type Vec3, unit } from '../astro/sphere';
 import { SYM } from '../astro/derive';
 import { arc } from '../scene/curves';
 import { act, mountOf, skyOf, useComputed, useStore } from '../store';
+import { angleAt, BALL, BANDS, twilightOf, twoPlaces } from '../lessons';
 import { type Extra, topicOf, TOPICS } from '../topics';
-import { AngleField, Tex } from './bits';
+import { AngleField, Proofs, Seg, Tex } from './bits';
 import { Knob } from './Knob';
 
-export const Back = () => <a className="back" href="#"><svg width="7" height="12" viewBox="0 0 7 12" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M6 1L1 6l5 5" /></svg>All topics</a>;
+export const Chevron = () => <svg width="7" height="12" viewBox="0 0 7 12" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M6 1L1 6l5 5" /></svg>;
+export const Back = () => <a className="back" href="#"><Chevron />All topics</a>;
 
 export function Learn() {
   const { topic, step, math } = useStore(), t = topicOf(topic), s = t.steps[step], last = step === t.steps.length - 1, next = TOPICS[TOPICS.indexOf(t) + 1];
@@ -25,13 +27,14 @@ export function Learn() {
       <p className="say">{s.say}</p>
       {s.knobs.length > 0 && <div className="grid gap-4">{s.knobs.map((k) => <Knob key={k} id={k} zones={topic === 'turning' && step >= 3} />)}</div>}
       {s.extra?.map((x) => <Fragment key={x}>{EXTRA[x]()}</Fragment>)}
+      {s.formulas && <div className="follow"><h2>{s.formulas.length > 1 ? 'Formulas that follow' : 'The formula that follows'}</h2><Proofs of={s.formulas} /></div>}
       <div className="move">
         <button className="btn" onClick={() => act.learn(topic, step - 1)} disabled={step === 0}>Back</button>
         {last ? next ? <button className="btn solid" onClick={() => act.learn(next.id)}>Next topic: {next.name}</button> : <a className="btn solid" href="#quiz">Try the quiz</a> : <button className="btn solid" onClick={() => act.learn(topic, step + 1)}>Next: {t.steps[step + 1].title}</button>}
       </div>
       <div className="aside">
         {t.maths && <button className="link" aria-pressed={math} onClick={() => act.panel('math')}>{math ? 'Hide the maths' : 'Show the maths'}</button>}
-        {topic !== 'earth' && <a className="link" href="#all">See every line</a>}
+        {topic !== 'earth' && topic !== 'circles' && topic !== 'ecliptic' && <a className="link" href="#all">See every line</a>}
       </div>
     </aside>
   );
@@ -114,4 +117,59 @@ function Alone() {
     </>
   );
 }
-const EXTRA: Record<Extra, () => React.ReactNode> = { play: () => <Play />, day: () => <Day />, equal: () => <Equal />, readings: () => <Readings />, hints: () => <Hints />, equatorial: () => <Equatorial />, alone: () => <Alone /> };
+
+/* ---------- circles ---------- */
+function Cut() { const cut = useStore((s) => s.ball.cut); return <p className="fact">{cut < 0.5 ? <>The cut goes through the centre. This is a <b>great circle</b>.</> : <>Its radius is <b>{num(cosd(cut), 2)}</b> of the radius of the ball, which is cos {deg(cut, 0)}.</>}</p>; }
+function Gap() {
+  const gap = useStore((s) => s.ball.gap), p = twoPlaces(gap);
+  return <table className="reads"><tbody><tr className="k-x"><th scope="row">Along the small circle</th><td>{deg(p.small, 1)}</td></tr><tr className="k-ha"><th scope="row">Along the great circle</th><td>{deg(p.great, 1)}</td></tr></tbody></table>;
+}
+function Sum() {
+  const [A, B, C] = BALL, a = angleAt(A, B, C), b = angleAt(B, A, C), c = angleAt(C, A, B);
+  return <p className="fact">Here A + B + C = {deg(a, 0)} + {deg(b, 0)} + {deg(c, 0)} = <b>{deg(a + b + c, 0)}</b>. On flat paper it is always 180°. On a ball it is always more.</p>;
+}
+
+/* ---------- star time and the systems ---------- */
+function StarTime() {
+  const s = useStore(), { H } = useComputed();
+  return <p className="fact"><span className="k-ha">H = {hms(H, false)}</span> and <span className="k-cel">α = {hms(s.ra, false)}</span>. Together they are <b className="k-cel">LST = {hms(s.lst, false)}</b>{H + s.ra >= 360 ? ', after you take away 24h.' : '.'}</p>;
+}
+interface System { name: string; circle: string; pole: string; zero: string; way: string; turns: string; k: string; ka?: string; a: [string, number, string]; b: [string, number, string] }
+function useSystems(): System[] {
+  const s = useStore(), c = useComputed(), g = equToGal(s.ra, s.dec);
+  return [
+    { name: 'Horizontal', circle: 'horizon', pole: 'zenith Z', zero: 'N', way: 'through E', turns: 'Both change with time and place', k: 'hor', a: ['A', c.AN, 'azimuth'], b: ['h', c.h, 'altitude'] },
+    { name: 'Hour angle', circle: 'celestial equator', pole: 'NCP', zero: 'your meridian', way: 'to the west', turns: 'H changes with time, δ does not', k: 'ha', a: ['H', c.H, 'hour angle'], b: ['\\delta', s.dec, 'declination'] },
+    { name: 'Equatorial', circle: 'celestial equator', pole: 'NCP', zero: '♈︎', way: 'to the east', turns: 'Both stay the same', k: 'ha', ka: 'cel', a: ['\\alpha', s.ra, 'right ascension'], b: ['\\delta', s.dec, 'declination'] },
+    { name: 'Ecliptic', circle: 'ecliptic', pole: 'NEP', zero: '♈︎', way: 'to the east', turns: 'Both stay the same', k: 'ecl', a: ['\\lambda', c.ecl.lon, 'ecliptic longitude'], b: ['\\beta', c.ecl.lat, 'ecliptic latitude'] },
+    { name: 'Galactic', circle: 'plane of the Galaxy', pole: 'NGP', zero: 'the galactic centre', way: 'to the east', turns: 'Both stay the same', k: 'cel', a: ['l', g.l, 'galactic longitude'], b: ['b', g.b, 'galactic latitude'] },
+  ];
+}
+function Card() {
+  const x = useSystems()[useStore((s) => s.step) - 1]; if (!x) return null;
+  return (
+    <dl className="card">
+      <dt>Main circle</dt><dd>{x.circle}</dd><dt>Its pole</dt><dd>{x.pole}</dd><dt>Zero</dt><dd>{x.zero}, {x.way}</dd>
+      <dt>Along it</dt><dd className={'k-' + (x.ka ?? x.k)}><Tex t={x.a[0]} /> {x.pole === 'NCP' ? hms(x.a[1], false) : deg(x.a[1], 1)}, {x.a[2]}</dd><dt>Away from it</dt><dd className={'k-' + x.k}><Tex t={x.b[0]} /> {deg(x.b[1], 1)}, {x.b[2]}</dd><dt>When time passes</dt><dd>{x.turns}</dd>
+    </dl>
+  );
+}
+function Table() {
+  return <table className="sys"><thead><tr><th scope="col">System</th><th scope="col">Zero</th><th scope="col">Along</th><th scope="col">Away</th></tr></thead><tbody>{useSystems().map((x) => <tr key={x.name}><th scope="row">{x.name}</th><td>{x.zero === 'your meridian' ? 'meridian' : x.zero === 'the galactic centre' ? 'centre' : x.zero}</td><td className={'k-' + (x.ka ?? x.k)}><Tex t={x.a[0]} /> {deg(x.a[1], 0)}</td><td className={'k-' + x.k}><Tex t={x.b[0]} /> {deg(x.b[1], 0)}</td></tr>)}</tbody></table>;
+}
+
+/* ---------- equator and ecliptic, twilight ---------- */
+function EclTriangle() { const e = useComputed().ecl; return <p className="fact">Solved, this star has <span className="k-ecl">λ = <b>{deg(e.lon, 1)}</b></span> and <span className="k-ecl">β = <b>{deg(e.lat, 1)}</b></span>.</p>; }
+function SunTriangle() { const s = eclToEqu(useStore((x) => x.sunLon), 0); return <p className="fact">On this date <span className="k-ha">δ = <b>{deg(s.dec, 1)}</b></span> and <span className="k-cel">α = <b>{hms(s.ra, false)}</b></span>.</p>; }
+const Dip = () => <Seg label="Kind of twilight" value={String(useStore((s) => s.dip))} options={BANDS.map((b) => ({ id: String(b.dip), label: b.name }))} onChange={(x) => act.dip(Number(x) as 6 | 12 | 18)} />;
+function Depth() {
+  const h = useComputed().h, stage = h > 0 ? 'It is day.' : h > -6 ? 'Civil twilight: you can still read outside.' : h > -12 ? 'Nautical twilight: the horizon at sea can still be seen.' : h > -18 ? 'Astronomical twilight: the faint stars are still missing.' : 'It is night.';
+  return <p className="fact" aria-live="polite">The Sun is <b>{deg(Math.abs(h), 1)}</b> {h < 0 ? 'below' : 'above'} the horizon. {stage}</p>;
+}
+function Dusk() {
+  const s = useStore(), t = twilightOf(s), at = s.step;
+  if (t.H1 === null) return <p className="fact warn">On this date the Sun does not set or does not rise here. Move closer to the equator.</p>;
+  if (at > 1 && t.H2 === null) return <p className="fact warn">Here the Sun never gets {s.dip}° below the horizon on this date. Twilight lasts all night.</p>;
+  return <p className="fact">{at === 1 ? <><span className="k-ha">H₁ = <b>{deg(t.H1, 1)}</b></span>, with δ = {deg(t.dec, 1)} for the Sun.</> : at === 2 ? <><span className="k-ha">H₂ = <b>{deg(t.H2!, 1)}</b></span>. At sunset it was H₁ = {deg(t.H1, 1)}.</> : <>H₂ − H₁ = {deg(t.H2! - t.H1, 1)}, so twilight lasts <b>{duration(t.dt!)}</b>.</>}</p>;
+}
+const EXTRA: Record<Extra, () => React.ReactNode> = { cut: () => <Cut />, gap: () => <Gap />, sum: () => <Sum />, lst: () => <StarTime />, card: () => <Card />, table: () => <Table />, eclTriangle: () => <EclTriangle />, sunTriangle: () => <SunTriangle />, dip: () => <Dip />, depth: () => <Depth />, twilight: () => <Dusk />, play: () => <Play />, day: () => <Day />, equal: () => <Equal />, readings: () => <Readings />, hints: () => <Hints />, equatorial: () => <Equatorial />, alone: () => <Alone /> };

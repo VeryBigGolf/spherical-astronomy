@@ -24,7 +24,10 @@ Glass photographic plates (silver-grey, stars printed black, notes in coloured i
 | Paper | one white sheet, always square to the eye; black ink by default, frame colours on request; hidden half in faint dashes, left out in the textbook figures | the page a student draws on in an exam |
 | Page projection | straight on from any direction; seen exactly from the side, where the horizon and equator would be lines, they bow into half ellipses that touch the rim | from the side it is the textbook drawing, and it has an exact inverse everywhere, so X can be dragged on the page |
 | Letters on paper | P Z Q N S W in KaTeX italic, slender filled arrowheads, caption under the drawing | the conventions of the printed figures |
-| Motion | the fold takes 1.7 s and can be scrubbed: depth is pressed out while the eye turns square to the page; camera snaps 0.6 s; the pointed-at arc pulses; both still under reduced motion | motion explains, nothing decorates |
+| Order | meanings, then triangles, then practice, then proofs; a formula always links to its proof | a student who knows the definition can rebuild the formula |
+| Proof pages | text at the left, one drawing that follows the step being read, sliders and both sides in numbers below it | every line of a proof can be seen, and tried |
+| Greek letters in text | the maths italic, through a font with a limited range | β in the text face looks like ß, and a letter should look the same everywhere |
+| Motion | the fold takes 1.7 s: depth is pressed out while the eye turns square to the page; camera snaps 0.6 s; the pointed-at arc pulses; both still under reduced motion | motion explains, nothing decorates |
 
 ## Signature
 Light mode is a plate negative: real Hipparcos stars in black, with the coordinate frames inked over them. The plate folds: the same arcs are pressed into the textbook drawing and back, without a cut.
@@ -46,4 +49,7 @@ Weighed on paper, not drawn, because the brief fixed the tone: a brass armillary
 - 2026-12-28: The page can be seen from any corner. The first version showed only the west or east half; the owner rightly objected that a new system can point anywhere.
 - 2026-12-28: The product name was removed from the screen. The start page asks a question instead.
 - 2026-12-28: Topics always count azimuth from the north and use the NCP. The other conventions stay in "Everything at once".
+- 2026-12-29: The slider between sphere and paper was removed. It is one or the other; the fold only plays in between.
+- 2026-12-29: The quiz states the form of the answer. Computed angles take 2 digits after the point and count as correct within 0.05°; sums along the meridian take whole degrees; times take hours and minutes or whole minutes.
+- 2026-12-29: Side S₁S₂ of the twilight drawing is marked as a small circle, because the sine and cosine rules do not hold for it.
 - 2026-12-28: The view from space draws the Earth at 0.56 of the sky's radius. It is not to scale: the sky is so far away that the direction to the pole is the same from everywhere on Earth, which step 4 says.

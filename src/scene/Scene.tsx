@@ -19,6 +19,8 @@ import { buildLabels } from './labelText';
 import { type Label, LabelDriver, LabelLayer } from './Labels';
 import { Clock, fromSpace, pageZoom, Rig } from './Rig';
 import { type Inks, useInks } from './theme';
+import { bare, drawingOf } from '../lessons';
+import { Drawn, drawnLabels, drawnLines, drawnPoints } from './Drawn';
 
 /** Every arc that carries a number, as points. One function, so that lines and labels cannot disagree. */
 export function shapes(s: Pick<State, 'phi' | 'dec' | 'ra' | 'lst' | 'az' | 'pole'>, c: Computed) {
@@ -142,7 +144,7 @@ function Sheet({ color, edge }: { color: string; edge: string }) {
 
 interface Cast { host: React.RefObject<HTMLDivElement | null>; hover: number | null }
 function World(p: Cast) {
-  const k = useInks(), figures = useStore((s) => s.mode === 'figures'), space = useStore(fromSpace), ground = useStore((s) => s.mode !== 'figures' && (!fromSpace(s) || showOf(s).earth >= 3));
+  const k = useInks(), figures = useStore((s) => s.mode === 'figures'), space = useStore(fromSpace), ball = useStore(bare), ground = useStore((s) => s.mode !== 'figures' && (!fromSpace(s) || showOf(s).earth >= 3));
   /* the Earth stays for a moment while it shrinks to a point */
   const [shrinking, setShrinking] = useState(false), was = useRef(space);
   useEffect(() => {
@@ -156,9 +158,9 @@ function World(p: Cast) {
       <Sheet color={k.paper} edge={k.edge} />
       <Skin color={k.ink} ground={k.hor} dark={k.dark} />
       <Ink points={RIM} color={k.ink} width={1.2} pen={2} opacity={0.75} sphere={false} order={2} limb />
-      {!figures && <Ground k={k} full={ground} />}
+      {!figures && !ball && <Ground k={k} full={ground} />}
       {(space || shrinking) && <EarthWorld k={k} Fill={Fill} portal={(labels, lines, keep) => (space ? <LabelPortal labels={labels} host={p.host} keep={keep} lines={lines} /> : null)} />}
-      {figures ? <FigureWorld host={p.host} /> : !space && <SkyWorld {...p} />}
+      {figures ? <FigureWorld host={p.host} /> : ball ? <BallWorld host={p.host} /> : !space && <SkyWorld {...p} />}
     </>
   );
 }
@@ -176,6 +178,13 @@ function Ground({ k, full }: { k: Inks; full: boolean }) {
       {begun && !scope && <Observer color={k.ink} />}
     </OnGround>
   );
+}
+
+/** A lesson that needs only the ball: its drawing is all there is. */
+function BallWorld({ host }: { host: Cast['host'] }) {
+  const s = useStore(), k = useInks(), { topic, step, ball, ra, dec, sunLon, layers } = s, d = useMemo(() => drawingOf(s)!, [topic, step, ball, ra, dec, sunLon, layers]);
+  const labels = useMemo(() => { const l = drawnLabels(d); return layers.labels ? l : l.filter((x) => x.strong); }, [d, layers.labels]);
+  return <><Drawn d={d} k={k} Fill={Fill} /><LabelPortal labels={labels} host={host} keep={useMemo(() => drawnPoints(d), [d])} lines={useMemo(() => drawnLines(d), [d])} /></>;
 }
 
 /** One of the textbook figures: the same lines and the same fold, with its own list of what to draw. */
@@ -227,8 +236,8 @@ function SkyWorld({ host, hover }: Cast) {
   const fill = useMemo(() => mesh(g.X, g.pole, [0, 0, 1]), [g]), solid = separation(g.pole, [0, 0, 1]) < 179.9;
   const quizBlind = hidden && s.quiz!.q.kind === 'status';
   const mv = mountOf(s), sky = skyOf(s), dial = read(g.X, mv.base), m = L.mount ? mountShapes(mv, g.X, dial, s.hints) : null;
-  const compact = useThree((t) => t.size.width < 600);
-  const labels = useMemo(() => [...buildLabels({ ...s, az, pole }, L, c, g, hidden, quizBlind, hover, compact, paper, flatMarks), ...(m ? mountLabels(L, m, mv, sky, dial) : [])], [s, c, g, hidden, quizBlind, hover, compact, paper, flatMarks]);
+  const compact = useThree((t) => t.size.width < 600), extra = useMemo(() => drawingOf(s), [s]);
+  const labels = useMemo(() => [...(extra ? drawnLabels(extra) : []), ...buildLabels({ ...s, az, pole }, L, c, g, hidden, quizBlind, hover, compact, paper, flatMarks), ...(m ? mountLabels(L, m, mv, sky, dial) : [])], [s, c, g, hidden, quizBlind, hover, compact, paper, flatMarks, extra]);
   const tri = L.tri > 1, dim = L.dim;
   const day = c.day;
 
@@ -242,9 +251,9 @@ function SkyWorld({ host, hover }: Cast) {
       ...(L.poles || L.tri ? [{ at: fixed.P, size: 4, color: k.ha }, ...(L.poles ? [{ at: scale(fixed.P, -1), size: 4, color: k.ha }] : [])] : []),
     ];
     if (L.ecl) d.push({ at: g.aries, size: 4, color: k.ecl, kind: 'diamond' }, { at: scale(g.aries, -1), size: 4, color: k.ecl, kind: 'diamond' }, { at: ecl.pole, size: 2.6, color: k.ecl }, { at: ecl.poleS, size: 2.6, color: k.ecl });
-    else if (L.cel) d.push({ at: g.aries, size: 4, color: k.ecl, kind: 'diamond' });
+    else if (L.ra || L.lst) d.push({ at: g.aries, size: 4, color: k.ecl, kind: 'diamond' });
     return d;
-  }, [k, fixed.P, L.ecl, L.cel, L.poles, L.plumb, L.tri, g.aries, ecl, paper]);
+  }, [k, fixed.P, L.ecl, L.ra, L.lst, L.poles, L.plumb, L.tri, g.aries, ecl, paper]);
   const dayDots = useMemo(() => {
     const d: Dot[] = [];
     if (g.rise && g.set) d.push({ at: g.rise, size: 5, color: k.x, kind: 'diamond' }, { at: g.set, size: 5, color: k.x, kind: 'diamond' });
@@ -253,7 +262,7 @@ function SkyWorld({ host, hover }: Cast) {
   }, [g.rise, g.set, g.upper, g.lower, k.x]);
   const star = useMemo<Dot[]>(() => [{ at: g.X, size: s.object === 'sun' ? 8 : 6.5, color: k.x }, { at: g.X, size: s.object === 'sun' ? 13 : 11, color: k.x, kind: 'ring' }], [g.X, k.x, s.object]);
   const heads = useMemo(() => ({ az: tip(g.az), H: tip(g.H), ra: tip(g.ra), lst: tip(g.lst), lon: tip(g.lon) }), [g]);
-  const lines = useMemo(() => [...(L.equator ? [fixed.equator] : []), HORIZON, CIRCLE, ...(L.trail && !quizBlind && !tri ? [trail] : []), ...(L.ecl ? [ecl.circle] : []), ...(m ? [m.ring, m.tilt, ...(L.mount === 3 ? [m.ZX, m.QX] : [])] : []), ...(tri ? [g.PZ, g.PX, g.ZX, ...[flatMarks ? g.pageP : g.angP, flatMarks ? g.pageZ : g.angZ, g.angX].flatMap((w) => (w ? [w.line] : []))] : [...(L.h ? [vertical] : []), ...(L.dec ? [hourCircle] : [])])], [s, fixed, trail, ecl, g, tri, vertical, hourCircle, L.trail, L.ecl, quizBlind, paper]);
+  const lines = useMemo(() => [...(L.equator ? [fixed.equator] : []), HORIZON, CIRCLE, ...(L.trail && !quizBlind && !tri ? [trail] : []), ...(L.ecl ? [ecl.circle] : []), ...(extra ? drawnLines(extra) : []), ...(m ? [m.ring, m.tilt, ...(L.mount === 3 ? [m.ZX, m.QX] : [])] : []), ...(tri ? [g.PZ, g.PX, g.ZX, ...[flatMarks ? g.pageP : g.angP, flatMarks ? g.pageZ : g.angZ, g.angX].flatMap((w) => (w ? [w.line] : []))] : [...(L.h ? [vertical] : []), ...(L.dec ? [hourCircle] : [])])], [s, fixed, trail, ecl, g, tri, vertical, hourCircle, L.trail, L.ecl, quizBlind, paper]);
   const dayTick = (v: Vec3) => arc(hadecOffset(v, fixed.P, -4), hadecOffset(v, fixed.P, 4));
 
   return (
@@ -261,7 +270,7 @@ function SkyWorld({ host, hover }: Cast) {
       <Sky />
 
       {/* meridian and prime vertical */}
-      {L.meridian && <Ink points={MERIDIAN} color={k.ink} width={1.6} opacity={0.85} ids={['meridian']} dim={dim && !paper} />}
+      {L.meridian && <Ink points={MERIDIAN} color={k.ink} width={L.mark === 'meridian' ? 3.6 : 1.6} opacity={L.mark === 'meridian' ? 1 : 0.85} ids={['meridian']} dim={dim && !paper} />}
       {L.plumb && <Ink points={PLUMB} color={k.ink} width={0.9} opacity={0.45} dash sphere={false} order={3} dim={dim} paper={0} />}
       {L.prime && <Ink points={PRIME} color={k.hor} width={1.1} opacity={0.75} dim={dim} paper={0} />}
       {L.gridHor && GRID_HOR.map((p, i) => <Ink key={i} points={p} color={k.hor} width={0.9} opacity={0.34} order={3} dim={dim} />)}
@@ -277,6 +286,8 @@ function SkyWorld({ host, hover }: Cast) {
       {L.ecl && <>
         <Fill geo={ecl.disk} color={k.ecl} opacity={dim ? 0.03 : 0.08} order={2} />
         <Ink points={ecl.circle} color={k.ecl} width={1.8} ids={['ecliptic']} dim={dim} />
+      </>}
+      {L.ecl && L.eclXY && <>
         <Ink points={g.lon} color={k.ecl} width={4} ids={['lon']} dim={dim} />
         <Heads tips={heads.lon} color={k.ecl} ids={['lon']} dim={dim} />
         <Ink points={eclMeridian} color={k.ecl} width={1} opacity={0.7} dim={dim} />
@@ -300,12 +311,12 @@ function SkyWorld({ host, hover }: Cast) {
       </>}
 
       {/* right ascension and sidereal time, just outside the equator so that LST = H + α can be read off */}
-      {L.cel && !hidden && <>
+      {(L.ra || L.lst) && (!hidden || s.quiz!.q.kind === 'hourangle') && <>
         <Ink points={raTicks} pairs color={k.cel} width={1.1} opacity={0.8} dim={dim} paper={0} />
-        <Ink points={g.ra} color={k.cel} width={3} ids={['ra']} dim={dim} />
-        <Heads tips={heads.ra} color={k.cel} ids={['ra']} dim={dim} />
-        <Ink points={g.lst} color={k.cel} width={1.8} ids={['lst']} dim={dim} />
-        <Heads tips={heads.lst} color={k.cel} ids={['lst']} dim={dim} />
+        {L.ra && <><Ink points={g.ra} color={k.cel} width={3} ids={['ra']} dim={dim} />
+        <Heads tips={heads.ra} color={k.cel} ids={['ra']} dim={dim} /></>}
+        {L.lst && <><Ink points={g.lst} color={k.cel} width={1.8} ids={['lst']} dim={dim} />
+        <Heads tips={heads.lst} color={k.cel} ids={['lst']} dim={dim} /></>}
       </>}
 
       {/* the day of X */}
@@ -346,11 +357,12 @@ function SkyWorld({ host, hover }: Cast) {
         {g.angX && <Ink points={g.angX.line} color={k.x} width={1.6} opacity={0} ids={['angX']} order={10} />}
       </>}
 
+      {extra && <Drawn d={extra} k={k} Fill={Fill} />}
       {m && <MountLines k={k} show={L} g={m} m={mv} Fill={Fill} disk={disk} />}
       <Drops points={useMemo(() => (L.object ? [g.X, fixed.ew[0]] : [fixed.ew[0]]), [g.X, fixed.ew, L.object])} color={k.ink} />
       <Dots dots={dots} order={11} />
       {L.object && <Dots dots={star} order={12} />}
-      <LabelPortal labels={labels} host={host} keep={[...(L.object ? [g.X] : []), [0, 0, 1], ...(L.poles || L.tri ? [fixed.P] : []), ...(m ? [m.b.Z] : [])] as Vec3[]} lines={lines} />
+      <LabelPortal labels={labels} host={host} keep={[...(L.object ? [g.X] : []), [0, 0, 1], ...(L.poles || L.tri ? [fixed.P] : []), ...(m ? [m.b.Z] : []), ...(extra ? drawnPoints(extra) : [])] as Vec3[]} lines={lines} />
     </>
   );
 }
@@ -409,7 +421,7 @@ function Sphere() {
   const [hover, setHover] = useState<number | null>(null);
   return (
     <>
-      <Canvas frameloop="demand" dpr={[1, 2]} flat camera={{ fov: 24, position: [0, -6, 1], up: [0, 0, 1] }} gl={{ antialias: true, alpha: true }} aria-label="Celestial sphere. Drag to orbit, scroll to zoom, drag X to move it. The slider above it turns the sphere into a flat drawing." role="img">
+      <Canvas frameloop="demand" dpr={[1, 2]} flat camera={{ fov: 24, position: [0, -6, 1], up: [0, 0, 1] }} gl={{ antialias: true, alpha: true }} aria-label="Celestial sphere. Drag to orbit, scroll to zoom, drag X to move it. The buttons above it change it from a sphere to a flat drawing." role="img">
         <Clock />
         <Rig onHover={setHover} />
         <World host={host} hover={hover} />

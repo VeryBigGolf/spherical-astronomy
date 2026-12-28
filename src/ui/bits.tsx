@@ -1,4 +1,5 @@
 import katex from 'katex';
+import { type FormulaId, formulaOf } from '../formulas';
 import { memo, type ReactNode, useEffect, useId, useState } from 'react';
 import { parseAngle } from '../astro/format';
 
@@ -6,6 +7,9 @@ export const Tex = memo(function Tex({ t, block }: { t: string; block?: boolean 
   const html = katex.renderToString(t, { throwOnError: false, trust: true, strict: false, displayMode: false });
   return <span className={block ? 'tex block' : ''} dangerouslySetInnerHTML={{ __html: block ? html.replace('<span class="katex-html"', '<span class="katex-html" style="display:inline-block"') : html }} />;
 });
+
+/** The formulas that follow from a step or a question, each with the way to its proof. */
+export const Proofs = ({ of, apart }: { of: readonly FormulaId[]; /** In a new tab, so that an open question is not lost. */ apart?: boolean }) => <div className="given">{of.map((id) => { const f = formulaOf(id)!, t = f.short ?? f.tex[0]; return <a key={id} href={`#formulas/${id}`} target={apart ? '_blank' : undefined} rel="noopener"><span>{f.name}</span>{t && <Tex block t={'\\displaystyle ' + t} />}<span className="see">See the proof</span></a>; })}</div>;
 
 export function Seg<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { id: T; label: ReactNode }[]; onChange: (v: T) => void }) {
   return (
@@ -51,7 +55,7 @@ export function Scale({ label, value, min, max, step, minor, marks, zones = [], 
   label: string; value: number; min: number; max: number; step: number; minor: number; marks: Mark[]; zones?: Zone[]; needle: string; onChange: (v: number) => void; text: string; disabled?: boolean;
 }) {
   const uid = useId(), pc = (x: number) => ((x - min) / (max - min)) * 100 + '%';
-  const ticks = Array.from({ length: Math.round((max - min) / minor) + 1 }, (_, i) => min + i * minor);
+  const from = Math.ceil(min / minor - 1e-9), ticks = Array.from({ length: Math.max(0, Math.floor(max / minor + 1e-9) - from + 1) }, (_, i) => (from + i) * minor);
   return (
     <div className="scale" style={{ ['--needle' as string]: needle }}>
       <svg aria-hidden="true">

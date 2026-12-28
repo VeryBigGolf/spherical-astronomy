@@ -13,7 +13,7 @@ describe('topics', () => {
     for (const t of TOPICS) t.steps.forEach((s, i) => {
       const show = showOf(at(t.id, i));
       if (i === 0) expect(s.knobs.length, `${t.name}: first step`).toBeLessThanOrEqual(2);
-      if (s.knobs.some((k) => ['h', 'A', 'dec', 'H'].includes(k))) expect(show.object, `${t.name} ${i + 1}: X`).toBe(true);
+      if (s.knobs.some((k) => ['h', 'A', 'dec', 'H'].includes(k))) expect(show.object || show.bare, `${t.name} ${i + 1}: X`).toBe(true);
       if (s.knobs.some((k) => ['tilt', 'toward', 'twist'].includes(k))) expect(show.mount, `${t.name} ${i + 1}: telescope`).toBeGreaterThan(0);
       expect(s.say).not.toMatch(/φ|[♈♎☉](?!\uFE0E)/);
     });

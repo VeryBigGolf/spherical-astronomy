@@ -2,11 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { deg } from '../astro/format';
 import { derive, type Section } from '../astro/derive';
 import { buildFigure, infoOf } from '../astro/figures';
-import { act, compute, conventions, isHidden, mountOf, skyOf, type State, useStore } from '../store';
+import { act, compute, conventions, isHidden, mountOf, secretOf, skyOf, type State, useStore } from '../store';
 import { deriveMount } from '../astro/mountMath';
 import { read } from '../astro/mount';
 import { altazToVec } from '../astro/sphere';
 import { Tex } from './bits';
+import type { FormulaId } from '../formulas';
+
+/** Where each worked section is proved. */
+export const PROOF: Record<string, FormulaId> = { altitude: 'altitude', azimuth: 'azimuth', sine: 'sine', four: 'four', rise: 'rise', culmination: 'culmination', time: 'lst', ecliptic: 'ecliptic', dialh: 'other', dialA: 'axes', hints: 'separation' };
 
 /** Follows the inputs at once, but at most ten times a second while time is running. */
 function useCalm() {
@@ -57,6 +61,7 @@ function Steps({ list, hidden, open }: { list: Section[]; hidden: boolean; open:
               {s.steps.map((x, j) => <li key={j}>{x.say && <p className="text-muted">{x.say}</p>}<Tex block t={x.tex} /></li>)}
             </ol>}
             {s.note && !hidden && <p>{s.note}</p>}
+            {PROOF[s.id] && <a className="link" target={useStore.getState().mode === 'quiz' ? '_blank' : undefined} rel="noopener" href={`#formulas/${s.id === 'ecliptic' && /Sun/.test(s.title) ? 'sun' : PROOF[s.id]}`}>See the proof</a>}
           </div>
         </details>
       ))}
@@ -77,14 +82,14 @@ function FigureMath() {
 }
 
 function SkyMath() {
-  const v = useCalm(), hidden = useStore(isHidden), full = useStore(), leaning = full.mode === 'explore' && full.layers.mount;
+  const v = useCalm(), hidden = useStore(isHidden), veil = secretOf(useStore()), full = useStore(), leaning = full.mode === 'explore' && full.layers.mount;
   const { tri: t, H, A } = compute(v.phi, v.dec, v.ra, v.lst, v.az, v.pole);
   const m = v.pole === 'NCP' ? '-' : '+', q = (x: number | null) => (hidden ? '?' : x === null ? 'none' : deg(x));
   const rows: [string, string, string, string, string][] = [
     ['PZ', 'side PZ', `90^\\circ${m}\\phi`, deg(t.PZ), ''],
-    ['PX', 'side PX', `90^\\circ${m}\\delta`, deg(t.PX), 'k-ha'],
+    ['PX', 'side PX', `90^\\circ${m}\\delta`, veil.dec ? '?' : deg(t.PX), 'k-ha'],
     ['ZX', 'side ZX', `90^\\circ-h = z`, q(t.ZX), 'k-hor'],
-    ['angP', 'angle P', H > 180 ? '360^\\circ-H' : 'H', deg(t.P), 'k-ha'],
+    ['angP', 'angle P', H > 180 ? '360^\\circ-H' : 'H', veil.H ? '?' : deg(t.P), 'k-ha'],
     ['angZ', 'angle Z', azText(v.az, v.pole, t.west), q(t.Z), 'k-hor'],
     ['angX', 'angle X', 'q', q(t.X), 'k-x'],
   ];

@@ -9,6 +9,7 @@ import { frameFor, height, unpress } from '../astro/page';
 import { facePage, fold, pressed, stepFold, usePage } from './fold';
 import { reducedMotion } from './theme';
 import { showOf } from '../topics';
+import { bare } from '../lessons';
 
 interface Pose { az: number; alt: number; zoom: number; fov: number; inside: number }
 const FOV = 24, WIDE = 82;
@@ -20,11 +21,15 @@ export const pageZoom = (width: number) => (width < 600 && useStore.getState().m
 export const xIsEast = (s: State) => s.mode !== 'figures' && hourAngle(s.lst, s.ra) > 180;
 export const fromSpace = (s: State) => s.mode === 'learn' && s.topic === 'earth';
 /** The latitude being drawn: the figure's own while one is open. */
-export const phiOf = (s: State) => (s.mode === 'figures' ? s.fig.phi : s.phi);
+export const phiOf = (s: State) => (s.mode === 'figures' ? s.fig.phi : bare(s) ? 90 : s.phi);
 
+/** The triangle of the two poles lies near the top, so it is seen from higher up. */
+const steep = (s: State) => s.topic === 'ecliptic' && s.step === 2;
 export function poseFor(s: State): Pose {
   if (fromSpace(s)) return { az: s.view.id === 'side' ? 270 : 284, alt: s.view.id === 'side' ? 0 : s.view.id === 'top' || s.view.id === 'pole' ? 89.9 : 14, zoom: 1, fov: FOV, inside: 0 };
   if (s.mode === 'figures' && s.view.id === 'overview') return { az: 285, alt: 24, zoom: 1, fov: FOV, inside: 0 };
+  if (bare(s) && (s.view.id === 'overview' || s.view.id === 'side')) return { az: s.topic === 'ecliptic' ? (steep(s) ? 85 : 55) : 285, alt: s.view.id === 'side' ? 0 : steep(s) ? 50 : 24, zoom: 1, fov: FOV, inside: 0 };
+  if (s.mode === 'learn' && s.topic === 'twilight' && s.view.id === 'overview') return { az: 288, alt: 12, zoom: 1, fov: FOV, inside: 0 };
   const H = hourAngle(s.lst, s.ra), x = vecToAltaz(hadecToVec(H, s.dec, s.phi));
   const east = H > 180, tip = s.phi < 0 ? -15 : 15;
   const base = { zoom: 1, fov: FOV, inside: 0 };
@@ -48,7 +53,7 @@ export function project(v: Vec3 | THREE.Vector3, cam: THREE.Camera, w: number, h
 const tmp = new THREE.Vector3(), lift = new THREE.Vector3();
 
 /** X can be taken by hand wherever it is drawn, except in the quiz and in the book's figures. */
-const movable = () => { const s = useStore.getState(); return s.mode === 'explore' || (s.mode === 'learn' && showOf(s).object && s.topic !== 'sun'); };
+const movable = () => { const s = useStore.getState(); return s.mode === 'explore' || (s.mode === 'learn' && showOf(s).object && s.topic !== 'sun' && s.topic !== 'twilight'); };
 
 export function Rig({ onHover }: { onHover: (id: number | null) => void }) {
   const { gl, camera, size, invalidate } = useThree();
@@ -56,7 +61,7 @@ export function Rig({ onHover }: { onHover: (id: number | null) => void }) {
   const pose = useRef<Pose>(poseFor(useStore.getState()));
   const move = useRef<{ from: Pose; to: Pose; t: number } | null>(null);
   const view = useStore((s) => s.view);
-  const first = useRef(true);
+  const first = useRef(true), high = useStore((s) => s.mode === 'learn' && steep(s));
   /** The page has its own enlargement. */
   const sheet = useRef({ zoom: 1 });
   useEffect(() => usePage.subscribe(() => invalidate()), [invalidate]);
@@ -68,7 +73,7 @@ export function Rig({ onHover }: { onHover: (id: number | null) => void }) {
     if (first.current || reducedMotion()) { pose.current = to; first.current = false; }
     else move.current = { from: { ...pose.current }, to, t: 0 };
     invalidate();
-  }, [view, invalidate]);
+  }, [view, high, invalidate]);
   const around = useStore((s) => s.around);
   useEffect(() => {
     if (!around) return;
@@ -94,7 +99,7 @@ export function Rig({ onHover }: { onHover: (id: number | null) => void }) {
     facePage(a.az, a.alt, phi);
     /* what the interface says about the view; X counts as hidden only where there is an X */
     const now = usePage.getState(), az = Math.round(norm360(a.az)) % 360, alt = Math.round(a.alt);
-    const behind = st.mode !== 'figures' && !space && height(hadecToVec(hourAngle(st.lst, st.ra), st.dec, st.phi), fold.frame) < -0.02, away = zoomed > 1.12;
+    const behind = st.mode !== 'figures' && !space && showOf(st).object && height(hadecToVec(hourAngle(st.lst, st.ra), st.dec, st.phi), fold.frame) < -0.02, away = zoomed > 1.12;
     if (now.az !== az || now.alt !== alt || now.behind !== behind || now.away !== away) usePage.setState({ az, alt, behind, away });
     const p = { zoom: a.zoom + (pageZoom(size.width) * zoomed - a.zoom) * k, fov: a.fov + (FOV - a.fov) * k, inside: a.inside * (1 - k) };
     // Fit the sphere and a margin for labels in the smaller dimension.

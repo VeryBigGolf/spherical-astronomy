@@ -1,7 +1,7 @@
-/** The slide between the solid sphere and the page, the view menu, and the white or dark look. */
+/** Sphere or paper, one at a time; the view menu, and the white or dark look. */
 import { useEffect, useRef, useState } from 'react';
 import { figureSvg, saveText } from '../scene/save';
-import { fold, onPaper, page, usePage } from '../scene/fold';
+import { onPaper, page, usePage } from '../scene/fold';
 import { act, isHidden, useStore, type ViewId } from '../store';
 import { fromSpace } from '../scene/Rig';
 import { Seg } from './bits';
@@ -10,19 +10,13 @@ import { Seg } from './bits';
 const leaveInside = () => { const s = useStore.getState(); if (s.view.id === 'observer') act.view('overview'); };
 export const toggleFold = () => { const s = usePage.getState(), to = (s.goal ?? s.t) > 0.5 ? 0 : 1; if (to) leaveInside(); page.go(to); };
 
-export function FoldSlide() {
-  const t = usePage((s) => s.t), goal = usePage((s) => s.goal), at = goal ?? t;
+/** One or the other. The drawing moves smoothly between them and never stops half way. */
+export function FoldSwitch() {
+  const paper = usePage((s) => (s.goal ?? s.t) > 0.5);
   return (
-    <div className="foldslide" role="group" aria-label="From sphere to paper">
-      <button type="button" aria-pressed={at < 0.02} onClick={() => page.go(0)}>Sphere</button>
-      <span className="track">
-        <svg viewBox="0 0 96 32" aria-hidden="true">
-          <line x1="8" x2="88" y1="25" y2="25" />
-          <g transform={`translate(${8 + t * 80} 14)`}><ellipse className="body" rx={8} ry={8 - 6.4 * t} /><ellipse rx={8} ry={2.6 * (1 - t)} /></g>
-        </svg>
-        <input type="range" min={0} max={1} step={0.005} value={t} aria-label="Fold the sphere onto paper" aria-valuetext={t < 0.02 ? 'Sphere' : t > 0.98 ? 'Paper' : `${Math.round(t * 100)}% of the way to paper`} onChange={(e) => { if (fold.t === 0) leaveInside(); page.scrub(Number(e.target.value)); }} />
-      </span>
-      <button type="button" aria-pressed={at > 0.98} title="P" onClick={() => { leaveInside(); page.go(1); }}>Paper</button>
+    <div className="seg foldswitch pointer-events-auto" role="group" aria-label="Show it as">
+      <button type="button" aria-pressed={!paper} onClick={() => page.go(0)}>Sphere</button>
+      <button type="button" aria-pressed={paper} title="P" onClick={() => { leaveInside(); page.go(1); }}>Paper</button>
     </div>
   );
 }

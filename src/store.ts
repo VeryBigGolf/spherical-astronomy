@@ -4,13 +4,14 @@ import {
   type AzConvention, cosd, diurnal, eclToEqu, equToEcl, equToHor, hadecToVec, greatestElongation, hourAngle, norm180, norm360,
   type PoleChoice, primeVerticalCrossing, pzxTriangle, toConvention, asind, OBLIQUITY, sind,
 } from './astro/sphere';
-import { makeQuestion, mark, rng, type Question, type QuizKind, type Verdict } from './astro/quiz';
+import { makeQuestion, mark, rng, secret, type Question, type QuizKind, type Verdict } from './astro/quiz';
 import { type DiurnalStatus } from './astro/sphere';
 import { NAMED } from './astro/stars';
 import { type FigId, type FigInput, infoOf } from './astro/figures';
 import { baseOf, type Hint, type Posture, read, solve } from './astro/mount';
 import { altazToVec, horToEqu, vecToAltaz } from './astro/sphere';
 import { type TopicId, topicOf, TOPICS } from './topics';
+import { type FormulaId, formulaOf } from './formulas';
 
 export type LayerId = 'horizontal' | 'hourAngle' | 'celestial' | 'ecliptic' | 'gridHor' | 'gridEqu' | 'trail' | 'labels' | 'stars' | 'mount';
 export type ViewId = 'overview' | 'observer' | 'side' | 'pole' | 'top';
@@ -34,8 +35,16 @@ export interface State {
   moved: boolean;
   focus: string[];       // arcs being pointed at in the panels
   /** home: the start page. learn: one topic, step by step. explore: every line, with all controls. */
-  mode: 'home' | 'learn' | 'explore' | 'figures' | 'quiz';
+  mode: 'home' | 'learn' | 'explore' | 'figures' | 'quiz' | 'meanings' | 'formulas';
   topic: TopicId; step: number;
+  /** The open proof; null is the list of formulas. */
+  formula: FormulaId | null;
+  /** The word whose meaning is open beside the drawing. */
+  word: string | null;
+  /** Degrees in the lesson on circles: how far the cut is from the centre, how far apart two places are, how far two circles open. */
+  ball: { cut: number; gap: number; open: number };
+  /** How far the Sun is below the horizon when twilight ends: 6, 12 or 18. */
+  dip: 6 | 12 | 18;
   look: 'light' | 'dark';
   /** The leaning telescope, and the two sightings from which its lean can be found. */
   mount: Posture; hints: [Hint, Hint];
@@ -59,7 +68,7 @@ export const useStore = create<State>(() => ({
   object: 'star', starId: FIRST.id, drive: 'H',
   az: 'N', pole: 'NCP', hours: true,
   layers: ALL, triangle: true, playing: false, speed: 15,
-  view: { id: 'overview', n: 0 }, moved: false, around: 0, focus: [], mode: 'home', topic: 'horizon', step: 0, look: 'light', mount: MOUNT, hints: HINTS, fig: infoOf('twilight').start, controls: true, math: false, preset: null, quiz: null,
+  view: { id: 'overview', n: 0 }, moved: false, around: 0, focus: [], mode: 'home', topic: 'horizon', step: 0, formula: null, word: null, ball: { cut: 35, gap: 100, open: 35 }, dip: 18, look: 'light', mount: MOUNT, hints: HINTS, fig: infoOf('twilight').start, controls: true, math: false, preset: null, quiz: null,
 }));
 const { setState: set, getState: get } = useStore;
 
@@ -83,6 +92,10 @@ export const act = {
     const x = NAMED.find((n) => n.id === id);
     return x && (s.mode === 'explore' || s.mode === 'learn') ? { object: 'star', starId: id, ra: x.ra, dec: x.dec, preset: null } : {};
   }),
+  ball: (x: Partial<State['ball']>) => set((s) => ({ ball: { ...s.ball, ...x } })),
+  dip: (dip: State['dip']) => set({ dip }),
+  word: (word: string | null) => set({ word }),
+  formula: (id: FormulaId | null) => { if (get().mode === 'quiz') quiz.stop(); set({ mode: 'formulas', formula: id, playing: false, focus: [], word: null }); },
   free: () => set({ object: 'free', starId: null, preset: null }),
   layer: (id: LayerId) => set((s) => ({ layers: { ...s.layers, [id]: !s.layers[id] } })),
   view: (id: ViewId) => set((s) => ({ view: { id, n: s.view.n + 1 }, moved: false, around: 0 })),
@@ -104,14 +117,15 @@ export const act = {
   },
   /** The start page and the other places. Leaving the quiz gives everything back as it was. */
   mode: (mode: State['mode']) => {
-    if (get().mode === mode) return;
+    if (get().mode === mode) { if (mode === 'formulas') set({ formula: null }); return; }
     if (get().mode === 'quiz') quiz.stop();
-    if (mode === 'quiz') quiz.start(); else set((s) => ({ mode, playing: false, focus: [], math: false, controls: true, moved: false, view: { id: mode === 'figures' ? 'side' : 'overview', n: s.view.n + 1 } }));
+    if (mode === 'quiz') quiz.start(); else set((s) => ({ mode, formula: null, word: null, playing: false, focus: [], math: false, controls: true, moved: false, view: { id: mode === 'figures' ? 'side' : 'overview', n: s.view.n + 1 } }));
   },
   learn: (topic: TopicId, step = 0) => {
     if (get().mode === 'quiz') quiz.stop();
     const fresh = get().mode !== 'learn' || get().topic !== topic;
-    set((s) => ({ mode: 'learn', topic, step: Math.max(0, Math.min(topicOf(topic).steps.length - 1, step)), playing: false, focus: [], preset: null, ...(fresh ? { math: false, moved: false, ...startOf(topic, s) } : {}) }));
+    set((s) => ({ mode: 'learn', topic, step: Math.max(0, Math.min(topicOf(topic).steps.length - 1, step)), playing: false, focus: [], preset: null, word: null, ...(fresh ? { math: false, moved: false, ...startOf(topic, s) } : {}) }));
+    if (topic === 'ecliptic' && get().step < 3 && get().object === 'sun') set(startOf('ecliptic', get()));
     const put = topicOf(topic).steps[get().step].set;
     if (put) { if (put.phi !== undefined) set({ phi: put.phi }); if (put.sunLon !== undefined) act.sun(put.sunLon); }
     if (fresh) set((s) => ({ view: { id: 'overview', n: s.view.n + 1 } }));
@@ -121,7 +135,7 @@ export const act = {
     const i = infoOf(s.fig.id), fit = (v: number, r?: [number, number]) => (r ? Math.min(r[1], Math.max(r[0], v)) : v), n = { ...s.fig, ...x };
     return { fig: { ...n, phi: fit(n.phi, i.phi), dec: fit(n.dec, i.dec) } };
   }),
-  play: () => set((s) => (s.mode === 'figures' || s.mode === 'home' || (s.mode === 'quiz' && s.quiz?.phase === 'ask') ? {} : { playing: !s.playing })),
+  play: () => set((s) => (s.mode === 'figures' || s.mode === 'home' || s.mode === 'meanings' || s.mode === 'formulas' || (s.mode === 'quiz' && s.quiz?.phase === 'ask') ? {} : { playing: !s.playing })),
   focus: (arcs: string[]) => set({ focus: arcs }),
   tick: (dt: number) => set((s) => ({ lst: norm360(s.lst + s.speed * dt), preset: s.preset })),
   preset: (id: string) => {
@@ -141,7 +155,10 @@ export const act = {
 function startOf(topic: TopicId, s: State): Partial<State> {
   const phi = Math.abs(s.phi) < 20 || Math.abs(s.phi) > 60 ? 40 : s.phi;
   if (topic === 'sun') { const e = eclToEqu(s.sunLon, 0); return { phi, object: 'sun', starId: null, ra: e.ra, dec: e.dec, lst: norm360(e.ra + 45) }; }
-  if (topic === 'earth') return { phi };
+  if (topic === 'earth' || topic === 'circles') return { phi };
+  if (topic === 'ecliptic') return { object: 'free', starId: null, ra: 65, dec: 45 };
+  if (topic === 'twilight') { const lat = Math.abs(phi) > 50 ? 40 : phi, e = eclToEqu(s.sunLon, 0); return { phi: lat, object: 'sun', starId: null, ra: e.ra, dec: e.dec, lst: norm360(e.ra + (diurnal(lat, e.dec).H0 ?? 90) + 8), dip: 18 }; }
+  if (topic === 'time' || topic === 'systems') { const x = NAMED.find((n) => n.name === (topic === 'time' ? 'Aldebaran' : 'Pollux'))!; return { phi: Math.abs(phi), object: 'star', starId: x.id, ra: x.ra, dec: x.dec, lst: norm360(x.ra + 50) }; }
   const good = s.object !== 'sun' && equToHor(H_OF(s), s.dec, phi).h > 15 && Math.abs(norm180(H_OF(s))) > 20 && Math.abs(s.dec) > 8 && s.dec < 60;
   return good ? { phi } : { phi, object: 'star', starId: FIRST.id, ra: FIRST.ra, dec: phi < 0 ? -FIRST.dec : FIRST.dec, lst: norm360(FIRST.ra + 52), ...(phi < 0 ? { object: 'free' as const, starId: null } : {}) };
 }
@@ -173,7 +190,7 @@ export const PRESETS: Preset[] = [
 let random = rng(Date.now());
 export const seedQuiz = (n: number) => { random = rng(n); };
 let kept: Partial<State> | null = null;
-const ANY: QuizKind[] = ['altitude', 'azimuth', 'upper', 'lower', 'setting', 'status'];
+const ANY: QuizKind[] = ['hourangle', 'sun', 'twilight', 'altitude', 'azimuth', 'upper', 'lower', 'setting', 'status'];
 
 export const quiz = {
   start: () => {
@@ -188,10 +205,10 @@ export const quiz = {
   next: (kind?: QuizKind | 'any') => {
     const s = get(), k = kind ?? s.quiz?.kind ?? 'any';
     const q = makeQuestion(k === 'any' ? ANY[Math.floor(random() * ANY.length)] : k, random);
-    const needsH = q.kind === 'altitude' || q.kind === 'azimuth';
+    const needsH = q.kind === 'altitude' || q.kind === 'azimuth', sun = q.kind === 'sun' || q.kind === 'twilight';
     set({
-      phi: q.phi, dec: q.dec, ra: q.ra, lst: norm360(q.ra + (q.kind === 'upper' ? 0 : q.kind === 'lower' ? 180 : q.H)), object: 'free', starId: null, playing: false, preset: null, focus: [],
-      layers: { ...s.layers, horizontal: true, hourAngle: true, celestial: false, ecliptic: false, trail: q.kind !== 'status', labels: true, mount: false },
+      phi: q.phi, dec: q.dec, ra: q.ra, lst: norm360(q.ra + (q.kind === 'upper' ? 0 : q.kind === 'lower' ? 180 : q.H)), object: sun ? 'sun' : 'free', starId: null, playing: false, preset: null, focus: [], word: null, ...(q.lon === undefined ? {} : { sunLon: q.lon }),
+      layers: { ...s.layers, horizontal: q.kind !== 'hourangle' && q.kind !== 'sun', hourAngle: q.kind !== 'sun', celestial: q.kind === 'hourangle', ecliptic: q.kind === 'sun', trail: q.kind !== 'status' && q.kind !== 'hourangle' && q.kind !== 'sun', labels: true, mount: false },
       triangle: needsH, moved: false, view: { id: 'overview', n: s.view.n + 1 },
       quiz: { kind: k, q, phase: 'ask', hint: false, given: null, verdict: null, error: null, slip: null, tally: s.quiz?.tally ?? { exact: 0, close: 0, wrong: 0 } },
     });
@@ -200,7 +217,7 @@ export const quiz = {
   submit: (given: number | DiurnalStatus | null) => set((s) => {
     if (!s.quiz || s.quiz.phase === 'done') return {};
     const z = s.quiz;
-    const layers = { ...s.layers, trail: true };
+    const layers = { ...s.layers, trail: z.q.kind !== 'hourangle' && z.q.kind !== 'sun', hourAngle: true };
     const H = z.q.kind === 'setting' ? diurnal(z.q.phi, z.q.dec).H0! : z.q.kind === 'lower' ? 180 : null;
     const lst = H === null ? s.lst : norm360(z.q.ra + H);
     if (given === null) return { layers, lst, quiz: { ...z, phase: 'done', verdict: 'shown' } };
@@ -210,7 +227,7 @@ export const quiz = {
 };
 
 export const QUIZ_ARCS: Record<QuizKind, string[]> = {
-  altitude: ['h'], azimuth: ['A', 'angZ'], upper: ['upper'], lower: ['lower'], setting: ['H', 'set'], status: ['trail'],
+  altitude: ['h'], azimuth: ['A', 'angZ'], upper: ['upper'], lower: ['lower'], setting: ['H', 'set'], status: ['trail'], hourangle: ['H'], sun: ['dec'], twilight: ['trail'],
 };
 /** The arcs that pulse: whatever a panel points at, or the answer just revealed. */
 export const emphasis = (s: State): string[] =>
@@ -244,6 +261,7 @@ export function useComputed(): Computed {
   return useMemo(() => compute(phi, dec, ra, lst, az, pole), [phi, dec, ra, lst, az, pole]);
 }
 /** While a question is open, results stay hidden everywhere: readouts, labels and derivations. */
+export const secretOf = (s: State) => secret(s.mode === 'quiz' && s.quiz?.phase === 'ask' ? s.quiz.q.kind : null);
 export const isHidden = (s: State) => s.mode === 'quiz' && s.quiz?.phase === 'ask';
 
 /* ---------- remembered between visits ---------- */
@@ -261,19 +279,19 @@ export function restore() {
     set({ ...pick, layers: { ...ALL, ...v.layers }, } as Partial<State>);
   } catch { /* storage may be blocked: start from the defaults */ }
 }
-/** The address says where you are, so that Back, reload and a shared link work: #triangle/3, #figures, #quiz, #all. */
-const PLACES = { '': 'home', all: 'explore', figures: 'figures', quiz: 'quiz' } as const;
-const placeOf = (s: State) => (s.mode === 'learn' ? `${s.topic}/${s.step + 1}` : s.mode === 'home' ? '' : s.mode === 'explore' ? 'all' : s.mode);
+/** The address says where you are, so that Back, reload and a shared link work: #triangle/3, #formulas/cosine, #meanings, #figures, #quiz, #all. */
+const PLACES = { '': 'home', all: 'explore', figures: 'figures', quiz: 'quiz', meanings: 'meanings', formulas: 'formulas' } as const;
+const placeOf = (s: State) => (s.mode === 'learn' ? `${s.topic}/${s.step + 1}` : s.mode === 'home' ? '' : s.mode === 'explore' ? 'all' : s.mode === 'formulas' && s.formula ? `formulas/${s.formula}` : s.mode);
 export function followAddress() {
   const read = () => {
     const [name, step] = location.hash.slice(1).split('/');
     if (location.hash.slice(1) === placeOf(get())) return;
     const t = TOPICS.find((x) => x.id === name);
-    if (t) act.learn(t.id, (Number(step) || 1) - 1); else act.mode(PLACES[name as keyof typeof PLACES] ?? 'home');
+    if (t) act.learn(t.id, (Number(step) || 1) - 1); else if (name === 'formulas') act.formula(formulaOf(step ?? null)?.id ?? null); else act.mode(PLACES[name as keyof typeof PLACES] ?? 'home');
   };
   read(); addEventListener('hashchange', read);
   useStore.subscribe((s, o) => {
-    if (s.mode === o.mode && s.topic === o.topic && s.step === o.step) return;
+    if (s.mode === o.mode && s.topic === o.topic && s.step === o.step && s.formula === o.formula) return;
     const to = placeOf(s); if (location.hash.slice(1) === to) return;
     const url = to ? '#' + to : location.pathname + location.search;
     /* a new place is a new entry in the history; a step inside a topic is not */

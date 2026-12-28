@@ -63,7 +63,8 @@ export function nearness(v: Vec3, cam: THREE.Vector3): number {
 
 export const page = {
   go: (goal: 0 | 1) => usePage.setState({ goal }),
-  scrub: (t: number) => usePage.setState({ t, goal: null }),
+  /** At once, without the motion. */
+  set: (t: 0 | 1) => usePage.setState({ t, goal: null }),
   ink: (ink: 'black' | 'colour') => usePage.setState({ ink }),
 };
 /** Seen nearly side on, P and Z sit on the rim and their angles close up, so the page has its own marks for them. */

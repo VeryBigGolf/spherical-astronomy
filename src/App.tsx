@@ -7,24 +7,28 @@ import { NAMED } from './astro/stars';
 import { page, usePage } from './scene/fold';
 import { fromSpace } from './scene/Rig';
 import Scene from './scene/Scene';
-import { act, isHidden, PRESETS, useComputed, useStore } from './store';
+import { act, isHidden, PRESETS, secretOf, useComputed, useStore } from './store';
 import { showOf, topicOf } from './topics';
 import { Tex } from './ui/bits';
 import { Controls } from './ui/Controls';
-import { FoldSlide, LookSwitch, toggleFold, usePaper, ViewMenu, VIEWS } from './ui/Fold';
+import { FoldSwitch, LookSwitch, toggleFold, usePaper, ViewMenu, VIEWS } from './ui/Fold';
 import { Home } from './ui/Home';
+import { Meanings, WordNote } from './ui/Meanings';
+import { Formulas } from './ui/Formulas';
 import { Learn, PlayIcon } from './ui/Learn';
 import { MathDrawer } from './ui/MathDrawer';
 const SPEEDS = [{ v: 3.75, l: '15 min/s' }, { v: 15, l: '1 h/s' }, { v: 45, l: '3 h/s' }];
 
 export default function App() {
-  const mode = useStore((s) => s.mode), figures = mode === 'figures', home = mode === 'home';
+  const mode = useStore((s) => s.mode), figures = mode === 'figures', page_ = mode === 'home' || mode === 'meanings' || mode === 'formulas';
   /* the book's figures open as paper; everything else opens as a sphere */
-  useEffect(() => { if (home) page.scrub(0); else if (figures) page.go(1); else if (usePage.getState().t > 0) page.go(0); }, [figures, home]);
+  const topic = useStore((s) => s.topic);
+  useEffect(() => { scrollTo(0, 0); }, [mode, topic]);
+  useEffect(() => { if (page_) page.set(0); else if (figures) page.go(1); else if (usePage.getState().t > 0) page.go(0); }, [figures, page_]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement, s = useStore.getState();
-      if (e.metaKey || e.ctrlKey || e.altKey || s.mode === 'home') return;
+      if (e.metaKey || e.ctrlKey || e.altKey || s.mode === 'home' || s.mode === 'meanings' || s.mode === 'formulas') return;
       if (t.closest('input:not([type=range]):not([type=checkbox]), select, textarea')) return;
       if (e.key === ' ') { if (t.closest('button, summary, a, input[type=checkbox]')) return; e.preventDefault(); act.play(); return; }
       const k = e.key.toLowerCase();
@@ -38,7 +42,7 @@ export default function App() {
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   }, []);
-  return home ? <Home /> : <Shell />;
+  return mode === 'home' ? <Home /> : mode === 'meanings' ? <Meanings /> : mode === 'formulas' ? <Formulas /> : <Shell />;
 }
 
 function Shell() {
@@ -52,6 +56,7 @@ function Shell() {
           <div className="absolute inset-0 max-[899px]:inset-y-12"><Scene /></div>
           <Topbar />
           <Note />
+          <WordNote />
         </div>
         {!learn && <Strip />}
       </main>
@@ -66,7 +71,7 @@ function Topbar() {
     <div className="topbar">
       <div className="flex flex-wrap gap-2">
         {!controls && mode !== 'learn' && <button className="btn pointer-events-auto bg-ground max-[899px]:hidden" onClick={() => act.panel('controls')}>Controls</button>}
-        <FoldSlide />
+        <FoldSwitch />
       </div>
       <div className="flex gap-2"><ViewMenu /><LookSwitch /></div>
     </div>
@@ -87,12 +92,12 @@ const standing = (az: number, alt: number) => (alt > 80 ? 'from above' : alt < -
 function Caption() {
   const s = useStore(), az = usePage((x) => x.az), alt = usePage((x) => x.alt), t = usePage((x) => (x.away ? 0 : x.t)), show = showOf(s);
   const f = useMemo(() => (s.mode === 'figures' ? buildFigure(s.fig) : null), [s.mode, s.fig]);
-  const name = s.object === 'sun' ? 'the Sun' : s.object === 'star' ? NAMED.find((n) => n.id === s.starId)?.name : null, space = fromSpace(s);
+  const name = s.object === 'sun' ? 'the Sun' : s.object === 'star' ? NAMED.find((n) => n.id === s.starId)?.name : null, space = fromSpace(s), veil = secretOf(s);
   const lat = Math.abs(s.phi) < 0.05 ? 'the equator' : Math.abs(s.phi) > 89.95 ? `the ${s.phi < 0 ? 'South' : 'North'} Pole` : `latitude ${deg(Math.abs(s.phi), 1)} ${s.phi < 0 ? 'S' : 'N'}`;
   const flat = Math.abs(alt) <= 1 && (Math.abs(az - 90) <= 1 || Math.abs(az - 270) <= 1);
   return (
     <figcaption className="caption" style={{ opacity: Math.max(0, (t - 0.75) * 4) }} data-caption>
-      <b>{f ? `After figure ${infoOf(s.fig.id).ref}.` : 'Figure.'}</b> {f ? f.caption : space ? `The Earth and a person at ${lat}.` : <>The sky at {lat}, seen {standing(az, alt)}.{show.object && <> X{name ? ` is ${name}` : ''}, δ = {deg(s.dec, 1)}, H = {hms(hourAngle(s.lst, s.ra), false)}.</>}</>}
+      <b>{f ? `After figure ${infoOf(s.fig.id).ref}.` : 'Figure.'}</b> {f ? f.caption : space ? `The Earth and a person at ${lat}.` : show.bare ? `${topicOf(s.topic).name}: ${topicOf(s.topic).steps[s.step].title.toLowerCase()}.` : <>The sky at {lat}, seen {standing(az, alt)}.{show.object && <> X{name ? ` is ${name}` : ''}{veil.dec && veil.H ? '' : ','} {!veil.dec && <> δ = {deg(s.dec, 1)}</>}{!veil.H && <>{veil.dec ? '' : ','} H = {hms(hourAngle(s.lst, s.ra), false)}</>}.</>}</>}
       <span className="max-[899px]:hidden">{f && flat ? f.note : flat && !space ? 'The rim is the meridian and is true to scale. Drag to look from another corner.' : 'Drag to look from another corner. It stays flat.'}</span>
     </figcaption>
   );
@@ -134,7 +139,7 @@ function FigureStrip() {
 
 function Strip() { return useStore((s) => s.mode === 'figures') ? <FigureStrip /> : <SkyStrip />; }
 function SkyStrip() {
-  const s = useStore(), c = useComputed(), hidden = isHidden(s);
+  const s = useStore(), c = useComputed(), hidden = isHidden(s), veil = secretOf(s);
   const time = (x: number) => (s.hours ? hms(x, false) : deg(x, 1)), q = (x: string) => (hidden ? '?' : x);
   const d = c.day;
   const status = hidden ? 'Results stay hidden until you check.'
@@ -143,7 +148,7 @@ function SkyStrip() {
         : d.grazes ? 'Never-rises limit: touches the horizon' : `Never rises, highest at ${deg(d.upper.h, 1)}`;
   const cells: [string, string, string, string[]][] = [
     [SYM.h, q(deg(c.h, 1)), 'k-hor', ['h']], [SYM.A(s.az), q(c.azDefined ? deg(c.A, 1) : 'none'), 'k-hor', ['A']], [SYM.z, q(deg(c.z, 1)), 'k-hor', ['ZX']],
-    [SYM.H, time(c.H), 'k-ha', ['H']], [SYM.q, q(c.tri.X === null ? 'none' : deg(c.tri.X, 1)), 'k-x', ['angX']],
+    [SYM.H, veil.H ? '?' : time(c.H), 'k-ha', ['H']], [SYM.q, q(c.tri.X === null ? 'none' : deg(c.tri.X, 1)), 'k-x', ['angX']],
     ...(s.layers.celestial ? [[SYM.ra, time(s.ra), 'k-cel', ['ra']] as [string, string, string, string[]]] : []), [SYM.lst, time(s.lst), 'k-cel', ['lst']],
   ];
   return (
