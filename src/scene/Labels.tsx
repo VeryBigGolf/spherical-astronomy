@@ -108,10 +108,11 @@ export function LabelDriver({ labels, host, keep, lines }: { labels: Label[]; ho
     const W = size.width, H = size.height, map = places.current;
     const pt = { x: 0, y: 0, front: true }, mid = { x: 0, y: 0, front: true }, aim = { x: 0, y: 0, front: true };
     project([0, 0, 0], camera, W, H, mid);
-    project([0, 0, 1], camera, W, H, pt); rimOnScreen[0] = mid.x; rimOnScreen[1] = mid.y; rimOnScreen[2] = Math.hypot(pt.x - mid.x, pt.y - mid.y) || 1;
+    project(fold.frame.u, camera, W, H, pt); rimOnScreen[0] = mid.x; rimOnScreen[1] = mid.y; rimOnScreen[2] = Math.hypot(pt.x - mid.x, pt.y - mid.y) || 1;
     const inside = camera.position.length() < 1, flat = fold.flat;
     root.dataset.paper = fold.ink > 0.5 ? 'black' : fold.sheet > 0.5 ? 'colour' : '';
-    root.style.opacity = String(Math.min(1, Math.max(0, (Math.abs(fold.side) - 0.35) * 3)));
+    /* letters step aside while the view swings between the ground and space */
+    root.style.opacity = String(1 - Math.min(1, 6 * fold.geo * (1 - fold.geo)));
     ink.current.build(lines, camera, W, H); placed.clear();
     if (inside) { mid.x = W / 2; mid.y = H * 2; }
     const boxes: number[][] = [];

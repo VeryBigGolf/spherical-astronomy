@@ -1,71 +1,74 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { deg, duration, hms } from './astro/format';
 import { SYM } from './astro/derive';
-import { hourAngle } from './astro/sphere';
-import Scene from './scene/Scene';
-import { act, isHidden, PRESETS, type ViewId, useComputed, useStore } from './store';
-import { Tex } from './ui/bits';
-import { Controls } from './ui/Controls';
-import { MathDrawer } from './ui/MathDrawer';
-import { FoldSlide, PageTools, toggleFold, usePaper } from './ui/Fold';
 import { buildFigure, infoOf } from './astro/figures';
+import { hourAngle } from './astro/sphere';
 import { NAMED } from './astro/stars';
 import { page, usePage } from './scene/fold';
-
-const VIEWS: { id: ViewId; label: string; hint: string }[] = [
-  { id: 'overview', label: 'Overview', hint: 'From outside, on the side of X' },
-  { id: 'observer', label: 'Observer', hint: 'From the centre, as the sky is seen' },
-  { id: 'meridian', label: 'Meridian', hint: 'From due west, side on' },
-  { id: 'pole', label: 'Pole', hint: 'From above the raised celestial pole' },
-  { id: 'top', label: 'Top', hint: 'From above the zenith, north up' },
-];
+import { fromSpace } from './scene/Rig';
+import Scene from './scene/Scene';
+import { act, isHidden, PRESETS, useComputed, useStore } from './store';
+import { showOf, topicOf } from './topics';
+import { Tex } from './ui/bits';
+import { Controls } from './ui/Controls';
+import { FoldSlide, LookSwitch, toggleFold, usePaper, ViewMenu, VIEWS } from './ui/Fold';
+import { Home } from './ui/Home';
+import { Learn, PlayIcon } from './ui/Learn';
+import { MathDrawer } from './ui/MathDrawer';
 const SPEEDS = [{ v: 3.75, l: '15 min/s' }, { v: 15, l: '1 h/s' }, { v: 45, l: '3 h/s' }];
 
 export default function App() {
-  const { controls, math } = useStore(), narrow = useNarrow();
+  const mode = useStore((s) => s.mode), figures = mode === 'figures', home = mode === 'home';
+  /* the book's figures open as paper; everything else opens as a sphere */
+  useEffect(() => { if (home) page.scrub(0); else if (figures) page.go(1); else if (usePage.getState().t > 0) page.go(0); }, [figures, home]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement;
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement, s = useStore.getState();
+      if (e.metaKey || e.ctrlKey || e.altKey || s.mode === 'home') return;
       if (t.closest('input:not([type=range]):not([type=checkbox]), select, textarea')) return;
-      if (e.key === ' ') { if (t.closest('button, summary, input[type=checkbox]')) return; e.preventDefault(); act.play(); return; }
-      const k = e.key.toLowerCase(), s = useStore.getState();
+      if (e.key === ' ') { if (t.closest('button, summary, a, input[type=checkbox]')) return; e.preventDefault(); act.play(); return; }
+      const k = e.key.toLowerCase();
       if (k === 'r') { page.go(0); act.view('overview'); }
       else if (k === 'p') toggleFold();
-      else if (k === 't') act.set({ triangle: !s.triangle });
-      else if (k === 'm') act.panel('math');
-      else if (k === 'c') act.panel('controls');
-      else if (/^[1-5]$/.test(k)) { page.go(0); act.view(VIEWS[Number(k) - 1].id); }
+      else if (k === 't' && s.mode !== 'learn') act.set({ triangle: !s.triangle });
+      else if (k === 'm' && !(s.mode === 'learn' && !topicOf(s.topic).maths)) act.panel('math');
+      else if (k === 'c' && s.mode !== 'learn') act.panel('controls');
+      else if (/^[1-5]$/.test(k)) act.view(VIEWS[Number(k) - 1].id);
     };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   }, []);
+  return home ? <Home /> : <Shell />;
+}
+
+function Shell() {
+  const { controls, math, mode, topic } = useStore(), narrow = useNarrow(), learn = mode === 'learn';
+  const maths = learn ? math && topicOf(topic).maths : math || narrow;
   return (
     <div className="shell">
-      {controls || narrow ? <Controls /> : <div />}
+      {learn ? <Learn /> : controls || narrow ? <Controls /> : <div />}
       <main className="stage">
         <div className="relative min-h-0">
-          <div className="absolute inset-0 max-[899px]:inset-y-14"><Scene /></div>
+          <div className="absolute inset-0 max-[899px]:inset-y-12"><Scene /></div>
           <Topbar />
           <Note />
         </div>
-        <Strip />
+        {!learn && <Strip />}
       </main>
-      {math || narrow ? <MathDrawer /> : <div />}
+      {maths ? <MathDrawer /> : <div />}
     </div>
   );
 }
 
-/** On the left, sphere or paper. On the right, what fits the state: camera views, or tools for the page. */
 function Topbar() {
-  const { controls } = useStore(), paper = usePaper();
+  const { controls, mode } = useStore();
   return (
     <div className="topbar">
       <div className="flex flex-wrap gap-2">
-        {!controls && <button className="btn pointer-events-auto bg-ground max-[899px]:hidden" onClick={() => act.panel('controls')}>Controls</button>}
+        {!controls && mode !== 'learn' && <button className="btn pointer-events-auto bg-ground max-[899px]:hidden" onClick={() => act.panel('controls')}>Controls</button>}
         <FoldSlide />
       </div>
-      {paper ? <PageTools /> : <Views />}
+      <div className="flex gap-2"><ViewMenu /><LookSwitch /></div>
     </div>
   );
 }
@@ -76,33 +79,30 @@ function useNarrow() {
   return useSyncExternalStore((f) => { q.addEventListener('change', f); return () => q.removeEventListener('change', f); }, () => q.matches);
 }
 
-function Views() {
-  const view = useStore((s) => (s.moved ? null : s.view.id));
-  return (
-    <div className="seg pointer-events-auto bg-ground" role="group" aria-label="Camera">
-      {VIEWS.map((v) => <button key={v.id} aria-pressed={view === v.id} title={v.hint} onClick={() => { page.go(0); act.view(v.id); }}>{v.label}</button>)}
-    </div>
-  );
-}
+const EIGHT = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+/** Where the reader stands, in words. */
+const standing = (az: number, alt: number) => (alt > 80 ? 'from above' : alt < -80 ? 'from below' : `from the ${EIGHT[Math.round(az / 45) % 8]}${Math.abs(alt) > 3 ? `, ${Math.abs(alt)}° ${alt > 0 ? 'up' : 'down'}` : ''}`);
 
 /** Printed under the drawing, as in a book. Only what was given is stated, so it is safe in the quiz. */
 function Caption() {
-  const s = useStore(), side = usePage((x) => x.side), t = usePage((x) => (x.away ? 0 : x.t));
+  const s = useStore(), az = usePage((x) => x.az), alt = usePage((x) => x.alt), t = usePage((x) => (x.away ? 0 : x.t)), show = showOf(s);
   const f = useMemo(() => (s.mode === 'figures' ? buildFigure(s.fig) : null), [s.mode, s.fig]);
-  const name = s.object === 'sun' ? 'the Sun' : s.object === 'star' ? NAMED.find((n) => n.id === s.starId)?.name : null;
+  const name = s.object === 'sun' ? 'the Sun' : s.object === 'star' ? NAMED.find((n) => n.id === s.starId)?.name : null, space = fromSpace(s);
   const lat = Math.abs(s.phi) < 0.05 ? 'the equator' : Math.abs(s.phi) > 89.95 ? `the ${s.phi < 0 ? 'South' : 'North'} Pole` : `latitude ${deg(Math.abs(s.phi), 1)} ${s.phi < 0 ? 'S' : 'N'}`;
+  const flat = Math.abs(alt) <= 1 && (Math.abs(az - 90) <= 1 || Math.abs(az - 270) <= 1);
   return (
     <figcaption className="caption" style={{ opacity: Math.max(0, (t - 0.75) * 4) }} data-caption>
-      <b>{f ? `After figure ${infoOf(s.fig.id).ref}.` : 'Figure.'}</b> {f ? f.caption : <>The sky at {lat}, seen from the {side === 1 ? 'west' : 'east'}. X{name ? ` is ${name}` : ''}, δ = {deg(s.dec, 1)}, H = {hms(hourAngle(s.lst, s.ra), false)}.</>}
-      <span className="max-[899px]:hidden">{f ? f.note : 'The rim is the meridian and is true to scale. Arcs inside it are foreshortened.'}</span>
+      <b>{f ? `After figure ${infoOf(s.fig.id).ref}.` : 'Figure.'}</b> {f ? f.caption : space ? `The Earth and a person at ${lat}.` : <>The sky at {lat}, seen {standing(az, alt)}.{show.object && <> X{name ? ` is ${name}` : ''}, δ = {deg(s.dec, 1)}, H = {hms(hourAngle(s.lst, s.ra), false)}.</>}</>}
+      <span className="max-[899px]:hidden">{f && flat ? f.note : flat && !space ? 'The rim is the meridian and is true to scale. Drag to look from another corner.' : 'Drag to look from another corner. It stays flat.'}</span>
     </figcaption>
   );
 }
 
 function Note() {
-  const paper = usePaper(), figure = useStore((s) => s.mode === 'figures');
+  const paper = usePaper(), mode = useStore((s) => s.mode), moved = useStore((s) => s.moved);
   if (paper) return <Caption />;
-  return figure ? <FigureNote /> : <PresetNote />;
+  if (mode === 'learn') return moved ? null : <p className="hint">Drag to look around. Scroll to come closer.</p>;
+  return mode === 'figures' ? <FigureNote /> : <PresetNote />;
 }
 function FigureNote() {
   const fig = useStore((s) => s.fig), f = useMemo(() => buildFigure(fig), [fig]);
@@ -150,7 +150,7 @@ function SkyStrip() {
     <div className="strip grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-5 border-t border-line bg-panel px-3 py-2">
       <div className="flex gap-2">
         <button className="btn solid min-w-[84px]" onClick={act.play} disabled={hidden} title="Space" aria-label={s.playing ? 'Pause sidereal time' : 'Play sidereal time'}>
-          <svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor" aria-hidden="true">{s.playing ? <path d="M0 0h3.5v12H0zM6.5 0H10v12H6.5z" /> : <path d="M0 0l10 6-10 6z" />}</svg>{s.playing ? 'Pause' : 'Play'}
+          <PlayIcon on={s.playing} />{s.playing ? 'Pause' : 'Play'}
         </button>
         <select className="field !w-auto" aria-label="Speed of sidereal time" value={s.speed} onChange={(e) => act.set({ speed: Number(e.target.value) })}>{SPEEDS.map((x) => <option key={x.v} value={x.v}>{x.l}</option>)}</select>
       </div>

@@ -71,12 +71,12 @@ export function mark(q: Question, given: number | DiurnalStatus, conv: AzConvent
       else if (near(truth + 180)) slip = `That azimuth is counted from the ${conv === 'N' ? 'South' : 'North'}. The convention set here starts at ${conv === 'N' ? 'North' : 'South'}.`;
       else if (near(180 - truth)) slip = 'arcsin gives two angles, x and 180° − x. The sine rule alone cannot choose between them.';
     } else if (q.kind === 'setting') {
-      if (near(180 - truth)) slip = 'That is 180° − H₀. The minus sign in cos H₀ = −tan φ tan δ was dropped.';
+      if (near(180 - truth)) slip = 'That is 180° − H₀. The minus sign in cos H₀ = −tan ϕ tan δ was dropped.';
       else if (near(truth / 15)) slip = 'That is H₀ in hours. This answer is in degrees.';
     } else {
       if (near(90 - truth)) slip = 'That is the zenith distance, z = 90° − h.';
       else if (near(-truth)) slip = 'The size is right and the sign is not.';
-      else if (q.kind === 'upper' && near(90 - Math.abs(q.phi + q.dec))) slip = 'A sign slipped: use φ − δ with both signs kept.';
+      else if (q.kind === 'upper' && near(90 - Math.abs(q.phi + q.dec))) slip = 'A sign slipped: use ϕ − δ with both signs kept.';
     }
   }
   return { verdict, error: diff, slip };

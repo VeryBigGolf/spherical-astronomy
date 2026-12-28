@@ -18,7 +18,7 @@ describe('basis', () => {
       expect(S.separation(S.cross(W, Q), P)).toBeLessThan(TOL);
     }
   });
-  it('puts the pole at altitude φ, and the star west of the meridian for 0 < H < 180', () => {
+  it('puts the pole at altitude ϕ, and the star west of the meridian for 0 < H < 180', () => {
     for (const phi of PHI) expect(S.vecToAltaz(S.equatorialBasis(phi).P).h).toBeCloseTo(phi, 9);
     expect(S.equToHor(90, 0, 40).A).toBeCloseTo(270, 9);
     expect(S.equToHor(270, 0, 40).A).toBeCloseTo(90, 9);

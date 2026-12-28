@@ -93,6 +93,57 @@
 
   .tex { overflow-x: auto; overflow-y: hidden; padding-block: 4px; scrollbar-width: thin; }
 
+  /* the start page */
+  .home { max-width: 1120px; min-height: 100dvh; margin-inline: auto; padding: 36px 40px 48px; }
+  .home header { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+  .home h1 { font-size: 2.25rem; line-height: 1.15; letter-spacing: -0.015em; }
+  .home .lead { max-width: 92ch; margin-top: 8px; font-size: 1rem; color: var(--text-muted); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 28px; }
+  .four { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin-top: 32px; }
+  .pick { display: grid; align-content: start; }
+  .pick .frame { display: grid; place-items: center; margin-bottom: 10px; padding: 10px; background: var(--paper); border: 1px solid var(--border); border-radius: var(--radius-md); transition: border-color var(--dur-fast); }
+  .pick:hover .frame { border-color: var(--text); }
+  .pick:active .frame { background: var(--sunken); }
+  .pick:focus-visible { outline-offset: 6px; }
+  .pick .name { font-size: 1rem; font-weight: 650; line-height: 1.3; }
+  .pick.big .name { font-size: 1.25rem; }
+  .pick .about { color: var(--text-muted); }
+  .pick:hover .name, .also:hover b { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  .art { width: 100%; max-height: 176px; } .big .art { max-height: 330px; }
+  .art text { font: 600 13px var(--font-text); text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: var(--paper); stroke-width: 4px; }
+  .art text.it { font: italic 16px KaTeX_Math, 'Times New Roman', serif; }
+  .more { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--border); }
+  .also { display: grid; } .also b { font-size: 1rem; font-weight: 650; } .also span { color: var(--text-muted); }
+
+  /* one topic, step by step */
+  .learn { width: 348px; padding: 16px 24px 24px; border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 16px; }
+  .learn h1 { margin-top: 4px; font-size: 1.75rem; line-height: 1.15; letter-spacing: -0.01em; outline: none; }
+  .learn .say { font-size: 1rem; line-height: 1.5; text-wrap: pretty; }
+  .back { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-weight: 500; }
+  .back:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .steps { display: flex; gap: 4px; }
+  .steps button { position: relative; flex: 1; height: 24px; }
+  .steps button::before { content: ''; position: absolute; inset: 10px 0; border-radius: 2px; background: var(--border); transition: background-color var(--dur-base); }
+  .steps button.on::before { background: var(--text); }
+  .steps button:hover::before { inset: 8px 0; }
+  .fact { padding-left: 12px; border-left: 2px solid var(--text); font-size: 1rem; line-height: 1.45; }
+  .warn { color: var(--bad); }
+  .move { display: flex; gap: 8px; margin-top: 4px; }
+  .move .solid { flex: 1; white-space: normal; min-height: 40px; padding-block: 6px; line-height: 1.25; } .move .btn { min-height: 40px; }
+  .aside { display: flex; justify-content: space-between; margin-top: auto; padding-top: 12px; }
+  .link { min-height: 32px; display: inline-flex; align-items: center; text-align: left; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; text-decoration-color: var(--border-strong); }
+  .link:hover { text-decoration-color: currentColor; } .link:active { color: var(--text-muted); }
+  .reads { width: 100%; border-collapse: collapse; } .reads th { text-align: left; font-weight: 500; } .reads thead th, .reads td { text-align: right; color: var(--text-muted); font-weight: 400; }
+  .reads tbody td { padding: 4px 0; color: inherit; font-size: 1.25rem; font-weight: 600; } .reads.fill tbody td { padding: 2px 0 2px 8px; font-size: inherit; font-weight: 400; color: var(--text); }
+  .reads .gap td, .reads .gap th { padding-bottom: 10px; }
+  .alone { width: 100%; } .alone text { font: 600 14px var(--font-text); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; } .alone text.corner { font: italic 19px KaTeX_Math, 'Times New Roman', serif; }
+
+  .menu { position: relative; } .menu > summary { background: var(--bg); } .menu[open] > summary { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .menu .sheet { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; width: 268px; padding: 8px 16px 12px; background: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--radius-md); }
+  .menu .case { padding-block: 6px; } .menu .case b { display: block; font-weight: 600; } .menu .case span { color: var(--text-muted); } .menu .case[aria-pressed='true'] span { color: inherit; }
+  .look { width: 34px; flex: none; padding: 0; background: var(--bg); }
+  .hint { position: absolute; inset: auto 0 16px; text-align: center; color: var(--text-muted); pointer-events: none; }
+
   .labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
   .labels svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .labels path { fill: none; stroke: var(--text-subtle); stroke-width: 1; }
@@ -138,13 +189,17 @@
   @media (max-width: 899px) {
     html, body, #root { height: auto; }
     .shell { display: flex; flex-direction: column; height: auto; }
-    .stage { order: -1; position: sticky; top: 0; height: 68svh; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--border-strong); }
+    .stage { order: -1; position: sticky; top: 0; height: 60svh; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--border-strong); }
     .panel { width: auto !important; overflow: visible; border: 0; }
     .topbar { inset: 6px 8px; justify-content: center; align-content: space-between; }
     .foldslide { order: 2; } .topbar > * { width: 100%; justify-content: center; } .topbar .seg, .foldslide { width: max-content; }
     .foldslide .track { width: 128px; } .foldslide svg { left: 16px; } .foldslide button { min-height: 44px; padding: 0 18px; }
     .caption { inset: auto 12px 62px; font-size: 13px; line-height: 1.3; }
-    .btn, .seg button, .field, .check, .case, .part, .fold > summary { min-height: 44px; }
+    .btn, .seg button, .field, .check, .case, .part, .fold > summary, .back, .link { min-height: 44px; }
+    .steps button { height: 44px; } .steps button::before { inset: 20px 0; } .steps button:hover::before { inset: 20px 0; } .look { width: 44px; } .move .btn, .move .solid { min-height: 44px; }
+    .learn { width: auto; padding: 4px 16px 24px; gap: 12px; } .steps { margin-block: -8px; } .learn h1 { font-size: 1.5rem; }
+    .home { padding: 20px 16px 32px; } .home h1 { font-size: 1.625rem; } .pair { grid-template-columns: 1fr; margin-top: 20px; } .four { grid-template-columns: 1fr 1fr; gap: 20px 16px; } .more { grid-template-columns: 1fr; gap: 12px; } .also { min-height: 44px; align-content: center; }
+    .hint { display: none; }
     .scale input { top: -10px; bottom: auto; height: 44px; }
     .field { font-size: 16px; }
     .angle { width: 128px !important; }

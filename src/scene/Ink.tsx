@@ -7,39 +7,39 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import type { Vec3 } from '../astro/sphere';
+import { add, scale, type Vec3 } from '../astro/sphere';
 import { emphasis, useStore } from '../store';
-import { fold, PRESS, pressed, UNI, usePage } from './fold';
+import { fold, PRESS, pressed, UNI } from './fold';
 import { reducedMotion } from './theme';
 
 export const DEPTH = /* glsl */ `
-  uniform float uSphere; uniform float uBack;
-  float facing(vec3 p) { return mix(dot(p, normalize(cameraPosition)), -p.x * uSide, smoothstep(0.0, 0.5, uFlat)); }
+  uniform float uSphere; uniform float uBack; uniform float uGeo;
+  float facing(vec3 p) { return mix(dot(p, normalize(cameraPosition)), dot(p, uN), smoothstep(0.0, 0.5, uFlat)); }
   float farSide(vec3 p) { return uSphere * step(1.0, length(cameraPosition)) * (1.0 - smoothstep(mix(-0.07, -0.012, uFlat), mix(-0.03, -0.003, uFlat), facing(p))); }
   float veiled(vec3 p) {
     if (p.z * cameraPosition.z >= 0.0 || length(cameraPosition) < 1.0) return 0.0;
     float t = cameraPosition.z / (cameraPosition.z - p.z);
-    return step(length((cameraPosition + t * (p - cameraPosition)).xy), 1.0) * (1.0 - uFlat);
+    return step(length((cameraPosition + t * (p - cameraPosition)).xy), 1.0) * (1.0 - uFlat) * (1.0 - uGeo);
   }
   float depthAlpha(vec3 p) { return mix(1.0, mix(0.42, uBack, uFlat), farSide(p)) * mix(1.0, 0.62, veiled(p)); }
 `;
-const HEAD = /* glsl */ `uniform float uFlat; uniform float uSide;`;
+const HEAD = /* glsl */ `uniform float uFlat; uniform vec3 uN;`;
 
 const vert = /* glsl */ `
   attribute vec3 a; attribute vec3 b; attribute vec4 s;
   uniform vec2 uRes; uniform float uWidth; uniform float uLimb; uniform float uDrop;
   ${PRESS}
   varying vec3 vP; varying float vS; varying float vSide;
-  /* The outline of the unit sphere seen from a finite distance: a circle that always faces the camera. */
+  /* The outline of a sphere of radius uLimb seen from a finite distance: a circle that always faces the camera. */
   vec3 limb(vec3 p) {
     float d = length(cameraPosition); vec3 w = cameraPosition / d, u = normalize(cross(vec3(0.0, 0.0, 1.0), w) + vec3(1e-6, 0.0, 0.0));
-    vec3 l = w / d + sqrt(max(0.0, 1.0 - 1.0 / (d * d))) * (p.x * u + p.y * cross(w, u));
-    return mix(l, vec3(0.0, uSide < 0.0 ? p.x : -p.x, p.y), uFlat); /* on the page the outline is the meridian */
+    float q = uLimb; vec3 l = q * q * w / d + q * sqrt(max(0.0, 1.0 - q * q / (d * d))) * (p.x * u + p.y * cross(w, u));
+    return mix(l, q * (p.x * uR + p.y * uU), uFlat); /* on the page the outline is the rim */
   }
   void main() {
-    vec3 a_ = uLimb > 0.5 ? limb(a) : (modelMatrix * vec4(a, 1.0)).xyz, b_ = uLimb > 0.5 ? limb(b) : (modelMatrix * vec4(b, 1.0)).xyz;
+    vec3 a_ = uLimb > 0.0 ? limb(a) : (modelMatrix * vec4(a, 1.0)).xyz, b_ = uLimb > 0.0 ? limb(b) : (modelMatrix * vec4(b, 1.0)).xyz;
     /* uDrop: the line a point still has to travel to reach its place on the page */
-    vec4 A = viewMatrix * vec4(uLimb > 0.5 ? a_ : press(a_, uFlat), 1.0), B = viewMatrix * vec4(uLimb > 0.5 ? b_ : press(b_, uDrop > 0.5 ? 1.0 : uFlat), 1.0);
+    vec4 A = viewMatrix * vec4(uLimb > 0.0 ? a_ : press(a_, uFlat), 1.0), B = viewMatrix * vec4(uLimb > 0.0 ? b_ : press(b_, uDrop > 0.5 ? 1.0 : uFlat), 1.0);
     float n = -0.004; float ta = 0.0, tb = 1.0;
     if (A.z > n && B.z > n) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
     if (A.z > n) ta = (n - A.z) / (B.z - A.z);
@@ -63,7 +63,7 @@ const frag = /* glsl */ `
   void main() {
     float edge = 1.0 - smoothstep(uWidth * 0.5 - 0.5, uWidth * 0.5 + 0.75, abs(vSide));
     float al = uOpacity * edge * depthAlpha(vP);
-    float under = uDash < 0.0 ? 0.0 : max(uDash, max((1.0 - smoothstep(-0.004, 0.0, vP.z)) * (1.0 - uFlat), farSide(vP) * uFlat));
+    float under = uDash < 0.0 ? 0.0 : max(uDash, mix(1.0 - smoothstep(-0.004, 0.0, vP.z), farSide(vP), max(uFlat, uGeo)));
     float cyc = fract(vS / 0.062), fw = max(fwidth(vS / 0.062), 0.001);
     float on = smoothstep(0.0, fw, cyc) * (1.0 - smoothstep(0.54 - fw, 0.54, cyc));
     al *= mix(1.0, on * 0.88, under);
@@ -83,8 +83,8 @@ export interface InkProps {
   /** Names of the quantities this arc stands for: it pulses when a panel points at one of them. */
   ids?: string[];
   order?: number; dim?: boolean;
-  /** The outline of the sphere: points are a unit circle, turned to face the camera in the shader. */
-  limb?: boolean;
+  /** The outline of the sphere, or of a globe of this radius: points are a unit circle, turned to face the camera in the shader. */
+  limb?: boolean | number;
   /** Strength on the page, 0 to 1: construction lines that a printed figure leaves out are 0. */
   paper?: number;
   /** Strength on the sphere, for marks that belong to the page only. */
@@ -103,7 +103,7 @@ const DIM = 0.3, DIM_PAGE = 0.5;
 const QUAD = new Float32Array([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0]);
 
 export function Ink({ points, color, width = 1.5, opacity = 1, pairs, dash, sphere = true, ids, order = 5, dim, limb, paper = 1, solid = 1, pen, drop }: InkProps & { pen?: number }) {
-  const { invalidate } = useThree(), side = usePage((s) => s.side);
+  const { invalidate } = useThree(), obj = useRef<THREE.Mesh>(null!), rev = useRef(-1);
   const geo = useRef<THREE.InstancedBufferGeometry>(null!);
   const cap = useRef(0);
   // The material is built here, not in JSX: the renderer binding copies plain-number uniforms, which would freeze them.
@@ -125,31 +125,43 @@ export function Ink({ points, color, width = 1.5, opacity = 1, pairs, dash, sphe
     }
     if (n) {
       const A = g.getAttribute('a') as THREE.BufferAttribute, B = g.getAttribute('b') as THREE.BufferAttribute, S = g.getAttribute('s') as THREE.BufferAttribute;
-      /* length along the line, on the sphere and on the page, so that dashes stay even in both */
-      let run = 0, flatRun = 0, before: Vec3 | null = null;
+      let run = 0;
       for (let i = 0; i < n; i++) {
         const p = points[pairs ? 2 * i : i], q = points[pairs ? 2 * i + 1 : i + 1], len = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
-        if (pairs) { run = 0; flatRun = 0; before = null; }
-        const u: Vec3 = before ?? pressed(p, 1), v = pressed(q, 1), flatLen = Math.hypot(v[1] - u[1], v[2] - u[2]);
-        before = v;
-        A.setXYZ(i, ...p); B.setXYZ(i, ...q); S.setXYZW(i, run, run + len, flatRun, flatRun + flatLen); run += len; flatRun += flatLen;
+        if (pairs) run = 0;
+        A.setXYZ(i, ...p); B.setXYZ(i, ...q); S.setXYZW(i, run, run + len, run, run + len); run += len;
       }
-      A.needsUpdate = B.needsUpdate = S.needsUpdate = true;
+      A.needsUpdate = B.needsUpdate = S.needsUpdate = true; rev.current = -1;
     }
     g.instanceCount = n;
     invalidate();
-  }, [points, pairs, side, invalidate]);
+  }, [points, pairs, invalidate]);
 
   const pulse = useStore((s) => !!ids && emphasis(s).some((x) => ids.includes(x)));
   useEffect(() => { invalidate(); }, [pulse, color, width, opacity, dim, dash, invalidate]);
 
-  usePlotted(() => (drop || limb ? [] : [{ points, pairs, color, width: penOf(width, pen), opacity: opacity * paper * (dim ? DIM_PAGE : 1), dash, sphere }]));
+  /** Length along the line as it lies on the page, so that dashes stay even there too. Only while the page is in sight. */
+  const measure = () => {
+    const g = geo.current, S = g.getAttribute('s') as THREE.BufferAttribute | undefined, n = pairs ? points.length >> 1 : Math.max(0, points.length - 1);
+    rev.current = fold.rev;
+    if (!S || !n) return;
+    let run = 0, u: Vec3 | null = null;
+    for (let i = 0; i < n; i++) {
+      if (pairs) { run = 0; u = null; }
+      const a: Vec3 = u ?? pressed(points[pairs ? 2 * i : i], 1), b = pressed(points[pairs ? 2 * i + 1 : i + 1], 1), len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      S.setZ(i, run); S.setW(i, run + len); run += len; u = b;
+    }
+    S.needsUpdate = true;
+  };
+  const placedPoints = () => { const m = obj.current?.matrixWorld; if (!m) return points; const q = new THREE.Vector3(); return points.map((v): Vec3 => { q.set(...v).applyMatrix4(m); return [q.x, q.y, q.z]; }); };
+  usePlotted(() => (drop ? [] : limb === true ? [] : limb ? [{ points: points.map((p): Vec3 => add(scale(fold.frame.r, p[0] * limb), scale(fold.frame.u, p[1] * limb))), color, width: penOf(width, pen), opacity: opacity * paper, sphere: false }] : [{ points: placedPoints(), pairs, color, width: penOf(width, pen), opacity: opacity * paper * (dim ? DIM_PAGE : 1), dash, sphere }]));
   useFrame(({ size, clock, camera }) => {
+    if (fold.flat > 0 && rev.current !== fold.rev && !drop && !limb) measure();
     const f = fold.flat, w = width + (penOf(width, pen) - width) * f;
     uniforms.uDrop.value = drop ? 1 : 0; uniforms.uHot.value = pulse ? 1 : 0;
     uniforms.uRes.value.set(size.width, size.height);
     uniforms.uColor.value.set(color);
-    uniforms.uDash.value = limb ? -1 : dash ? 1 : 0; uniforms.uLimb.value = limb && camera.position.length() > 1 ? 1 : 0; uniforms.uSphere.value = sphere ? 1 : 0;
+    uniforms.uDash.value = limb ? -1 : dash ? 1 : 0; uniforms.uLimb.value = limb && camera.position.length() > 1 ? Number(limb) : 0; uniforms.uSphere.value = sphere ? 1 : 0;
     const beat = pulse ? (reducedMotion() ? 1 : 0.5 + 0.5 * Math.sin(clock.elapsedTime * 5)) : 0;
     uniforms.uWidth.value = w + (pulse ? 2 + 3 * beat : 0);
     uniforms.uOpacity.value = !sphere && camera.position.length() < 1 ? 0 : pulse ? 1 : opacity * (solid + (paper - solid) * f) * (dim ? DIM + (DIM_PAGE - DIM) * f : 1) * (drop ? Math.min(1, f * 8) * Math.min(1, (1 - f) * 8) : 1);
@@ -157,7 +169,7 @@ export function Ink({ points, color, width = 1.5, opacity = 1, pairs, dash, sphe
   });
 
   return (
-    <mesh frustumCulled={false} renderOrder={pulse ? 20 : order} material={mat}>
+    <mesh ref={obj} frustumCulled={false} renderOrder={pulse ? 20 : order} material={mat}>
       <instancedBufferGeometry ref={geo} instanceCount={0}>
         <bufferAttribute attach="attributes-position" args={[QUAD, 3]} />
         <bufferAttribute attach="index" args={[new Uint16Array([0, 1, 2, 0, 2, 3]), 1]} />
@@ -223,7 +235,7 @@ const pf = /* glsl */ `
   ${HEAD} ${DEPTH}
   void main() {
     vec2 q = (gl_PointCoord - 0.5) * 2.0 * vR; float r = length(q), R = vR - 2.0, al;
-    float under = uHollow * mix(step(vP.z, -0.002), farSide(vP), step(0.5, uFlat));
+    float under = uHollow * mix(step(vP.z, -0.002), farSide(vP), step(0.5, max(uFlat, uGeo)));
     if (vK < 0.5) { al = 1.0 - smoothstep(R - 0.6, R + 0.6, r); al *= mix(1.0, smoothstep(R - 2.6, R - 1.6, r), under); }
     else if (vK < 1.5) { al = (1.0 - smoothstep(0.5, 1.5, abs(r - R + 0.8))); }
     else { float m = abs(q.x) + abs(q.y); al = 1.0 - smoothstep(R - 0.5, R + 0.7, m); }

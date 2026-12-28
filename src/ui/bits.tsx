@@ -16,8 +16,8 @@ export function Seg<T extends string>({ label, value, options, onChange }: { lab
 }
 
 /** A text box that reads 12.5, −16 42 58 or 6h45m, and keeps what was typed when it cannot. */
-export function AngleField({ id, value, show, unit, step, onCommit, label, disabled, describedBy }: {
-  id: string; value: number; show: string; unit: 'deg' | 'hour'; step: number; onCommit: (deg: number) => string | null | void; label: string; disabled?: boolean; describedBy?: string;
+export function AngleField({ id, value, show, unit, step, onCommit, label, disabled, describedBy, width = 106 }: {
+  id: string; value: number; show: string; unit: 'deg' | 'hour'; step: number; onCommit: (deg: number) => string | null | void; label: string; disabled?: boolean; describedBy?: string; width?: number;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +31,7 @@ export function AngleField({ id, value, show, unit, step, onCommit, label, disab
   };
   return (
     <span className="relative">
-      <input id={id} aria-label={label} className="field angle text-right" style={{ width: 106 }} value={draft ?? show} inputMode="text" autoComplete="off" spellCheck={false} disabled={disabled}
+      <input id={id} aria-label={label} className="field angle text-right" style={{ width }} value={draft ?? show} inputMode="text" autoComplete="off" spellCheck={false} disabled={disabled}
         aria-invalid={!!error} aria-describedby={error ? id + '-e' : describedBy}
         onFocus={(e) => e.target.select()} onChange={(e) => { setDraft(e.target.value); setError(null); }} onBlur={commit}
         onKeyDown={(e) => {

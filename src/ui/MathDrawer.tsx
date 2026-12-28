@@ -2,12 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { deg } from '../astro/format';
 import { derive, type Section } from '../astro/derive';
 import { buildFigure, infoOf } from '../astro/figures';
-import { act, compute, isHidden, useStore } from '../store';
+import { act, compute, conventions, isHidden, mountOf, skyOf, type State, useStore } from '../store';
+import { deriveMount } from '../astro/mountMath';
+import { read } from '../astro/mount';
+import { altazToVec } from '../astro/sphere';
 import { Tex } from './bits';
 
 /** Follows the inputs at once, but at most ten times a second while time is running. */
 function useCalm() {
-  const pick = () => { const { phi, dec, ra, lst, az, pole, object } = useStore.getState(); return { phi, dec, ra, lst, az, pole, sun: object === 'sun' }; };
+  const pick = () => { const s = useStore.getState(), { phi, dec, ra, lst, object } = s, { az, pole } = conventions(s); return { phi, dec, ra, lst, az, pole, sun: object === 'sun' }; };
   const [v, setV] = useState(pick), last = useRef(0), timer = useRef(0);
   useEffect(() => useStore.subscribe(() => {
     const go = () => { last.current = performance.now(); timer.current = 0; setV((o) => { const n = pick(); return JSON.stringify(n) === JSON.stringify(o) ? o : n; }); };
@@ -18,13 +21,24 @@ function useCalm() {
 }
 const point = (arcs: string[]) => ({ onPointerEnter: () => act.focus(arcs), onPointerLeave: () => act.focus([]), onFocus: () => act.focus(arcs), onBlur: () => act.focus([]) });
 
-export function MathDrawer() { return useStore((s) => s.mode === 'figures') ? <FigureMath /> : <SkyMath />; }
+export function MathDrawer() {
+  const kind = useStore((s) => (s.mode === 'figures' ? 'figure' : s.mode === 'learn' && s.topic === 'mount' ? 'mount' : 'sky'));
+  return kind === 'figure' ? <FigureMath /> : kind === 'mount' ? <MountMath /> : <SkyMath />;
+}
+const mountSteps = (s: State) => {
+  const m = mountOf(s), sky = skyOf(s), dial = read(altazToVec(sky.h, sky.A), m.base);
+  return deriveMount(m.posture, sky, dial, m.byHints ? { hints: s.hints, out: m.found } : null);
+};
+function MountMath() {
+  const s = useStore(), list = useMemo(() => mountSteps(s), [s]);
+  return <Drawer about="The leaning base is a second system, tied to yours by one triangle."><Steps key={mountOf(s).byHints ? 'h' : 'm'} list={list} hidden={false} open={1} /></Drawer>;
+}
 
 function Drawer({ about, children }: { about: string; children: React.ReactNode }) {
   return (
-    <aside className="panel w-[396px] border-l border-line px-4 pb-6 pt-3" aria-label="Math bridge">
+    <aside className="panel w-[396px] border-l border-line px-4 pb-6 pt-3" aria-label="The maths">
       <header className="flex items-start justify-between gap-2">
-        <div><h2 className="text-lg leading-tight">Math bridge</h2><p className="text-muted">{about}</p></div>
+        <div><h2 className="text-lg leading-tight">The maths</h2><p className="text-muted">{about}</p></div>
         <button className="btn quiet -mr-2 max-[899px]:hidden" onClick={() => act.panel('math')} title="Hide the maths (M)">Hide</button>
       </header>
       {children}
@@ -63,11 +77,11 @@ function FigureMath() {
 }
 
 function SkyMath() {
-  const v = useCalm(), hidden = useStore(isHidden);
+  const v = useCalm(), hidden = useStore(isHidden), full = useStore(), leaning = full.mode === 'explore' && full.layers.mount;
   const { tri: t, H, A } = compute(v.phi, v.dec, v.ra, v.lst, v.az, v.pole);
   const m = v.pole === 'NCP' ? '-' : '+', q = (x: number | null) => (hidden ? '?' : x === null ? 'none' : deg(x));
   const rows: [string, string, string, string, string][] = [
-    ['PZ', 'side PZ', `90^\\circ${m}\\varphi`, deg(t.PZ), ''],
+    ['PZ', 'side PZ', `90^\\circ${m}\\phi`, deg(t.PZ), ''],
     ['PX', 'side PX', `90^\\circ${m}\\delta`, deg(t.PX), 'k-ha'],
     ['ZX', 'side ZX', `90^\\circ-h = z`, q(t.ZX), 'k-hor'],
     ['angP', 'angle P', H > 180 ? '360^\\circ-H' : 'H', deg(t.P), 'k-ha'],
@@ -85,7 +99,7 @@ function SkyMath() {
       </div>
       {!hidden && t.degenerate !== 'none' && <p className="mt-2 border-t border-line pt-2">{NOTES[t.degenerate]}</p>}
       <p className="sr-only">Azimuth {hidden ? 'hidden' : deg(A)}</p>
-      <Steps list={derive(v)} hidden={hidden} open={1} />
+      <Steps list={[...derive(v), ...(leaning ? mountSteps(full) : [])]} hidden={hidden} open={1} />
     </Drawer>
   );
 }

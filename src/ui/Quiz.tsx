@@ -47,7 +47,7 @@ export function Quiz() {
       </select>
       <h2 className="mt-4 text-base leading-snug">{ask[q.kind]}</h2>
       <dl className="my-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-base">
-        <dt><Tex t="\varphi" /></dt><dd>{deg(q.phi, 0)}</dd>
+        <dt><Tex t="\phi" /></dt><dd>{deg(q.phi, 0)}</dd>
         <dt><Tex t={SYM.dec} /></dt><dd className="k-ha">{deg(q.dec, 0)}</dd>
         {needsH && <><dt><Tex t={SYM.H} /></dt><dd className="k-ha">{deg(q.H, 0)} = {hms(q.H, false)}</dd></>}
       </dl>

@@ -1,5 +1,5 @@
 {
- "signature": "The sky is a photographic plate: in light mode the real Hipparcos stars are printed as a negative, black dots on silver-grey gelatin, and every coordinate frame is one annotation ink drawn over it. Dark mode is the positive print of the same plate.",
+ "signature": "The sky is a photographic plate: in light mode the real Hipparcos stars are printed as a negative, black dots on a white light table, and every coordinate frame is one annotation ink drawn over it. Dark mode is the positive print of the same plate.",
  "refusals": [
   "No glow, bloom or gradient on the sphere: a lit effect would hide whether an arc is above or below the horizon.",
   "No arc, plane or label that has no symbol in the equations: decoration here is misinformation.",
@@ -10,7 +10,7 @@
   "colour-gradient": "Not a gradient: two flat shapes (a needle and its head) that make the index line of a setting circle on a native range thumb.",
   "image-emoji-icons": "Aries and Libra signs are the standard symbols of the equinox points in astronomy; they are forced to text style, never emoji."
  },
- "name": "PZX",
+ "name": "Celestial sphere",
  "subject": "A 3D celestial sphere for olympiad astronomy students that ties every arc to the term it stands for in the spherical-triangle equations.",
  "type": {
   "display": {
@@ -46,17 +46,17 @@
  "color": {
   "palette": {
    "harmony": "polychrome with a fixed key",
-   "source": "annotated glass photographic plates: silver-grey gelatin, iron-black stars, and the coloured inks used to mark them",
+   "source": "annotated glass photographic plates seen on a light table: a white ground, iron-black stars, and the coloured inks used to mark them. The owner asked for white; the first version was silver-grey.",
    "ground": {
     "hue": 70,
-    "chroma": 0.004,
-    "lightness": 0.915,
+    "chroma": 0.002,
+    "lightness": 0.995,
     "lightness_dark": 0.205
    },
    "surface": {
     "hue": 70,
-    "chroma": 0.006,
-    "lightness": 0.945,
+    "chroma": 0.002,
+    "lightness": 0.995,
     "lightness_dark": 0.24
    },
    "ink": {
@@ -95,8 +95,8 @@
    "paper": {
     "light": {
      "hue": 70,
-     "chroma": 0.003,
-     "lightness": 0.985
+     "chroma": 0.0,
+     "lightness": 1.0
     },
     "dark": {
      "hue": 70,

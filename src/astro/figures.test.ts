@@ -1,7 +1,8 @@
 import katex from 'katex';
 import { describe, expect, it } from 'vitest';
 import { buildFigure, FIGURES, type FigId, K_REAL, seen, twilightAngles } from './figures';
-import { bowFor, onPage } from './page';
+import { bowFor, frameFor, onPage } from './page';
+const WEST = frameFor(270, 0);
 import { diurnal, equToHor, hadecToVec, OBLIQUITY, separation, tand, vecToAltaz, type Vec3 } from './sphere';
 
 const make = (id: FigId, phi: number, dec = 0, dip = 18) => buildFigure({ id, phi, dec, dip });
@@ -12,10 +13,10 @@ describe('the four figures', () => {
   it('build over their whole range: finite, on the page, and every formula compiles', () => {
     for (const info of FIGURES) for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) for (const dip of [6, 12, 18]) {
       const phi = info.phi[0] + ((info.phi[1] - info.phi[0]) * i) / 6, d = info.dec ?? [0, 0], dec = d[0] + ((d[1] - d[0]) * j) / 6;
-      const f = make(info.id, phi, dec, dip), p = { side: 1, bow: bowFor(phi) };
-      for (const c of f.curves) for (const v of c.pts) {
-        expect(v.every(Number.isFinite)).toBe(true);
-        expect(Math.hypot(...onPage(v, p))).toBeLessThan(c.out ? 1.131 : 1.000001);
+      const f = make(info.id, phi, dec, dip), p = { frame: WEST, bow: bowFor(phi, WEST) };
+      for (const c of f.curves) {
+        const far = Math.max(0, ...c.pts.map((v) => Math.hypot(...onPage(v, p))));
+        expect(Number.isFinite(far)).toBe(true); expect(far).toBeLessThan(c.out ? 1.131 : 1.000001);
       }
       for (const t of [...f.facts.flatMap((x) => x.tex ?? []), ...f.labels.flatMap((l) => l.tex ?? []), ...f.sections.flatMap((s) => [s.tex, ...s.steps.map((x) => x.tex)])]) {
         expect(t).not.toMatch(/NaN|Infinity|undefined|null/);
@@ -24,7 +25,7 @@ describe('the four figures', () => {
       expect(f.caption + f.note + f.facts.map((x) => x.value).join()).not.toMatch(/NaN|Invalid|undefined/);
     }
   });
-  it('9.8: the dashed path goes through the zenith, 90° - φ from the pole', () => {
+  it('9.8: the dashed path goes through the zenith, 90° - ϕ from the pole', () => {
     const f = make('overhead', 14), dashed = f.curves.find((c) => c.dash)!;
     expect(Math.min(...dashed.pts.map((v) => separation(v, [0, 0, 1])))).toBeLessThan(1e-6);
     expect(separation(label(f, 'P'), [0, 0, 1])).toBeCloseTo(76, 9);

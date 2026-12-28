@@ -1,16 +1,19 @@
 import { useMemo } from 'react';
 import { create } from 'zustand';
 import {
-  type AzConvention, cosd, diurnal, eclToEqu, equToEcl, equToHor, greatestElongation, hourAngle, norm360,
+  type AzConvention, cosd, diurnal, eclToEqu, equToEcl, equToHor, hadecToVec, greatestElongation, hourAngle, norm180, norm360,
   type PoleChoice, primeVerticalCrossing, pzxTriangle, toConvention, asind, OBLIQUITY, sind,
 } from './astro/sphere';
 import { makeQuestion, mark, rng, type Question, type QuizKind, type Verdict } from './astro/quiz';
 import { type DiurnalStatus } from './astro/sphere';
 import { NAMED } from './astro/stars';
 import { type FigId, type FigInput, infoOf } from './astro/figures';
+import { baseOf, type Hint, type Posture, read, solve } from './astro/mount';
+import { altazToVec, horToEqu, vecToAltaz } from './astro/sphere';
+import { type TopicId, topicOf, TOPICS } from './topics';
 
-export type LayerId = 'horizontal' | 'hourAngle' | 'celestial' | 'ecliptic' | 'gridHor' | 'gridEqu' | 'trail' | 'labels' | 'stars';
-export type ViewId = 'overview' | 'observer' | 'meridian' | 'pole' | 'top';
+export type LayerId = 'horizontal' | 'hourAngle' | 'celestial' | 'ecliptic' | 'gridHor' | 'gridEqu' | 'trail' | 'labels' | 'stars' | 'mount';
+export type ViewId = 'overview' | 'observer' | 'side' | 'pole' | 'top';
 export interface QuizState {
   kind: QuizKind | 'any'; q: Question; phase: 'ask' | 'done'; hint: boolean;
   given: number | DiurnalStatus | null; verdict: Verdict | 'shown' | null; error: number | null; slip: string | null;
@@ -25,10 +28,17 @@ export interface State {
   triangle: boolean;
   playing: boolean; speed: number;
   view: { id: ViewId; n: number };
+  /** Counts half turns asked for since the last snap view. */
+  around: number;
   /** The camera has been turned by hand since the last snap view. */
   moved: boolean;
   focus: string[];       // arcs being pointed at in the panels
-  mode: 'explore' | 'figures' | 'quiz';
+  /** home: the start page. learn: one topic, step by step. explore: every line, with all controls. */
+  mode: 'home' | 'learn' | 'explore' | 'figures' | 'quiz';
+  topic: TopicId; step: number;
+  look: 'light' | 'dark';
+  /** The leaning telescope, and the two sightings from which its lean can be found. */
+  mount: Posture; hints: [Hint, Hint];
   /** The textbook figure and its own latitude and declination, kept apart from the explorer's. */
   fig: FigInput;
   controls: boolean; math: boolean;
@@ -37,15 +47,19 @@ export interface State {
 }
 
 const H_OF = (s: Pick<State, 'lst' | 'ra'>) => hourAngle(s.lst, s.ra);
-const ALL: Record<LayerId, boolean> = { horizontal: true, hourAngle: true, celestial: false, ecliptic: false, gridHor: false, gridEqu: false, trail: true, labels: true, stars: true };
+const ALL: Record<LayerId, boolean> = { horizontal: true, hourAngle: true, celestial: false, ecliptic: false, gridHor: false, gridEqu: false, trail: true, labels: true, stars: true, mount: false };
 const FIRST = NAMED.find((s) => s.name === 'Arcturus')!;
+
+const MOUNT: Posture = { tilt: 25, toward: 200, twist: 0 };
+/** An example with a hidden lean of 18° towards 145°, and a dial turned by 30°. Whole tenths, as read by eye. */
+const HINTS = ([{ h: 40, A: 0 }, { h: 55, A: 250 }] as const).map((sky): Hint => { const d = read(altazToVec(sky.h, sky.A), baseOf({ tilt: 18, toward: 145, twist: 30 })); return { sky: { ...sky }, dial: { h: Math.round(d.h * 10) / 10, A: Math.round(d.A * 10) / 10 } }; }) as [Hint, Hint];
 
 export const useStore = create<State>(() => ({
   phi: 40, dec: FIRST.dec, ra: FIRST.ra, lst: norm360(FIRST.ra + 52), sunLon: 60,
   object: 'star', starId: FIRST.id, drive: 'H',
   az: 'N', pole: 'NCP', hours: true,
   layers: ALL, triangle: true, playing: false, speed: 15,
-  view: { id: 'overview', n: 0 }, moved: false, focus: [], mode: 'explore', fig: infoOf('twilight').start, controls: true, math: false, preset: null, quiz: null,
+  view: { id: 'overview', n: 0 }, moved: false, around: 0, focus: [], mode: 'home', topic: 'horizon', step: 0, look: 'light', mount: MOUNT, hints: HINTS, fig: infoOf('twilight').start, controls: true, math: false, preset: null, quiz: null,
 }));
 const { setState: set, getState: get } = useStore;
 
@@ -67,28 +81,47 @@ export const act = {
   }),
   star: (id: number) => set((s) => {
     const x = NAMED.find((n) => n.id === id);
-    return x && s.mode === 'explore' ? { object: 'star', starId: id, ra: x.ra, dec: x.dec, preset: null } : {};
+    return x && (s.mode === 'explore' || s.mode === 'learn') ? { object: 'star', starId: id, ra: x.ra, dec: x.dec, preset: null } : {};
   }),
   free: () => set({ object: 'free', starId: null, preset: null }),
   layer: (id: LayerId) => set((s) => ({ layers: { ...s.layers, [id]: !s.layers[id] } })),
-  view: (id: ViewId) => set((s) => ({ view: { id, n: s.view.n + 1 }, moved: false })),
+  view: (id: ViewId) => set((s) => ({ view: { id, n: s.view.n + 1 }, moved: false, around: 0 })),
+  /** Looks from the opposite side. The camera picks this up. */
+  turn: () => set((s) => ({ around: s.around + 1, moved: true })),
   /** On a narrow window the two panels take turns, so that the sphere keeps its room. */
   panel: (id: 'math' | 'controls') => set((s) => {
     const open = !s[id], other = id === 'math' ? 'controls' : 'math';
     return { [id]: open, ...(open && innerWidth < 1240 ? { [other]: false } : {}) };
   }),
-  /** The three modes. Leaving the quiz gives the explorer back as it was. */
+  /** Puts X at an altitude and azimuth, by hand. */
+  altaz: (h: number, A: number) => set((s) => { const g = horToEqu(Math.max(-90, Math.min(90, h)), A, s.phi); return { dec: g.dec, lst: norm360(g.H + s.ra), preset: null, ...freed(s) }; }),
+  mount: (x: Partial<Posture>) => set((s) => { const m = { ...s.mount, ...x }; return { mount: { tilt: Math.min(180, Math.max(0, m.tilt)), toward: norm360(m.toward), twist: norm360(m.twist) } }; }),
+  hint: (i: 0 | 1, part: 'sky' | 'dial', x: Partial<{ h: number; A: number }>) => set((s) => ({ hints: s.hints.map((q, j) => (j === i ? { ...q, [part]: { ...q[part], ...x } } : q)) as State['hints'] })),
+  look: (look: State['look']) => {
+    set({ look });
+    /* kept at once and by itself: the quiz saves nothing else */
+    try { localStorage.setItem(KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(KEY) ?? '{}'), look })); } catch { /* storage may be blocked */ }
+  },
+  /** The start page and the other places. Leaving the quiz gives everything back as it was. */
   mode: (mode: State['mode']) => {
     if (get().mode === mode) return;
     if (get().mode === 'quiz') quiz.stop();
-    if (mode === 'quiz') quiz.start(); else set((s) => ({ mode, playing: false, focus: [], moved: false, view: { id: 'overview', n: s.view.n + 1 } }));
+    if (mode === 'quiz') quiz.start(); else set((s) => ({ mode, playing: false, focus: [], math: false, controls: true, moved: false, view: { id: mode === 'figures' ? 'side' : 'overview', n: s.view.n + 1 } }));
   },
-  figure: (id: FigId) => set((s) => ({ mode: 'figures', playing: false, focus: [], ...(s.fig.id === id && s.mode === 'figures' ? {} : { fig: s.fig.id === id ? s.fig : infoOf(id).start }), moved: false, view: { id: 'overview', n: s.view.n + 1 } })),
+  learn: (topic: TopicId, step = 0) => {
+    if (get().mode === 'quiz') quiz.stop();
+    const fresh = get().mode !== 'learn' || get().topic !== topic;
+    set((s) => ({ mode: 'learn', topic, step: Math.max(0, Math.min(topicOf(topic).steps.length - 1, step)), playing: false, focus: [], preset: null, ...(fresh ? { math: false, moved: false, ...startOf(topic, s) } : {}) }));
+    const put = topicOf(topic).steps[get().step].set;
+    if (put) { if (put.phi !== undefined) set({ phi: put.phi }); if (put.sunLon !== undefined) act.sun(put.sunLon); }
+    if (fresh) set((s) => ({ view: { id: 'overview', n: s.view.n + 1 } }));
+  },
+  figure: (id: FigId) => set((s) => ({ mode: 'figures', playing: false, focus: [], ...(s.fig.id === id && s.mode === 'figures' ? {} : { fig: s.fig.id === id ? s.fig : infoOf(id).start }), moved: false, view: { id: 'side', n: s.view.n + 1 } })),
   fig: (x: Partial<FigInput>) => set((s) => {
     const i = infoOf(s.fig.id), fit = (v: number, r?: [number, number]) => (r ? Math.min(r[1], Math.max(r[0], v)) : v), n = { ...s.fig, ...x };
     return { fig: { ...n, phi: fit(n.phi, i.phi), dec: fit(n.dec, i.dec) } };
   }),
-  play: () => set((s) => (s.mode === 'figures' || (s.mode === 'quiz' && s.quiz?.phase === 'ask') ? {} : { playing: !s.playing })),
+  play: () => set((s) => (s.mode === 'figures' || s.mode === 'home' || (s.mode === 'quiz' && s.quiz?.phase === 'ask') ? {} : { playing: !s.playing })),
   focus: (arcs: string[]) => set({ focus: arcs }),
   tick: (dt: number) => set((s) => ({ lst: norm360(s.lst + s.speed * dt), preset: s.preset })),
   preset: (id: string) => {
@@ -98,11 +131,20 @@ export const act = {
     const ra = sun ? sun.ra : 90, dec = sun ? sun.dec : c.dec!;
     set((s) => ({
       phi: c.phi, dec, ra, lst: norm360(ra + c.H), sunLon: c.sunLon ?? s.sunLon, object: sun ? 'sun' : 'free', starId: null,
-      layers: { ...s.layers, trail: true, horizontal: true, hourAngle: true, ecliptic: !!sun }, triangle: c.triangle ?? false,
+      layers: { ...s.layers, trail: true, horizontal: true, hourAngle: true, ecliptic: !!sun, mount: false }, triangle: c.triangle ?? false,
       playing: false, preset: id, moved: false, view: { id: c.view ?? 'overview', n: s.view.n + 1 },
     }));
   },
 };
+
+/** A topic opens on a sky in which its lines are easy to see: a middle latitude, and X well above the horizon. */
+function startOf(topic: TopicId, s: State): Partial<State> {
+  const phi = Math.abs(s.phi) < 20 || Math.abs(s.phi) > 60 ? 40 : s.phi;
+  if (topic === 'sun') { const e = eclToEqu(s.sunLon, 0); return { phi, object: 'sun', starId: null, ra: e.ra, dec: e.dec, lst: norm360(e.ra + 45) }; }
+  if (topic === 'earth') return { phi };
+  const good = s.object !== 'sun' && equToHor(H_OF(s), s.dec, phi).h > 15 && Math.abs(norm180(H_OF(s))) > 20 && Math.abs(s.dec) > 8 && s.dec < 60;
+  return good ? { phi } : { phi, object: 'star', starId: FIRST.id, ra: FIRST.ra, dec: phi < 0 ? -FIRST.dec : FIRST.dec, lst: norm360(FIRST.ra + 52), ...(phi < 0 ? { object: 'free' as const, starId: null } : {}) };
+}
 
 /* ---------- edge cases ---------- */
 interface PresetConf { phi: number; dec?: number; sunLon?: number; H: number; view?: ViewId; triangle?: boolean }
@@ -110,20 +152,21 @@ export interface Preset { id: string; group: string; label: string; note: string
 const sunLonFor = (dec: number) => asind(sind(dec) / sind(OBLIQUITY));
 
 export const PRESETS: Preset[] = [
-  { id: 'equator', group: 'Latitude', label: 'Equator, φ = 0°', note: 'Both poles lie on the horizon, so every path is cut in half: all stars are up for 12 sidereal hours, and tan φ = 0 makes H₀ = 90° for any δ.', make: () => ({ phi: 0, dec: 35, H: 300 }) },
-  { id: 'npole', group: 'Latitude', label: 'North Pole, φ = 90°', note: 'P and Z coincide. Altitude equals declination all day, nothing rises or sets, and the angle at Z has no meaning.', make: () => ({ phi: 90, dec: 25, H: 60 }) },
-  { id: 'spole', group: 'Latitude', label: 'South Pole, φ = −90°', note: 'The south celestial pole is overhead. h = −δ, and stars circle to the left instead of the right.', make: () => ({ phi: -90, dec: -25, H: 60 }) },
-  { id: 'tropics', group: 'The Sun', label: 'Sun overhead at 15° N', note: 'Between the tropics the Sun crosses the zenith twice a year, when δ = φ. At 15° N that is at λ = 40.6° and 139.4°, about 1 May and 12 August. At the zenith, azimuth is undefined.', make: () => ({ phi: 15, sunLon: sunLonFor(15), H: 0 }) },
+  { id: 'equator', group: 'Latitude', label: 'Equator, ϕ = 0°', note: 'Both poles lie on the horizon, so every path is cut in half: all stars are up for 12 sidereal hours, and tan ϕ = 0 makes H₀ = 90° for any δ.', make: () => ({ phi: 0, dec: 35, H: 300 }) },
+  { id: 'npole', group: 'Latitude', label: 'North Pole, ϕ = 90°', note: 'P and Z coincide. Altitude equals declination all day, nothing rises or sets, and the angle at Z has no meaning.', make: () => ({ phi: 90, dec: 25, H: 60 }) },
+  { id: 'spole', group: 'Latitude', label: 'South Pole, ϕ = −90°', note: 'The south celestial pole is overhead. h = −δ, and stars circle to the left instead of the right.', make: () => ({ phi: -90, dec: -25, H: 60 }) },
+  { id: 'tropics', group: 'The Sun', label: 'Sun overhead at 15° N', note: 'Between the tropics the Sun crosses the zenith twice a year, when δ = ϕ. At 15° N that is at λ = 40.6° and 139.4°, about 1 May and 12 August. At the zenith, azimuth is undefined.', make: () => ({ phi: 15, sunLon: sunLonFor(15), H: 0 }) },
   { id: 'equinox', group: 'The Sun', label: 'March equinox', note: 'λ = 0°, δ = 0°: the Sun follows the celestial equator, rises due east, sets due west and is up for 12 hours at every latitude except the poles.', make: () => ({ phi: 40, sunLon: 0, H: 315 }) },
-  { id: 'june', group: 'The Sun', label: 'June solstice', note: 'λ = 90°, δ = +23.44°. In the north the Sun rises north of east and the day is longest; noon altitude is 90° − φ + 23.44°.', make: () => ({ phi: 40, sunLon: 90, H: 315 }) },
+  { id: 'june', group: 'The Sun', label: 'June solstice', note: 'λ = 90°, δ = +23.44°. In the north the Sun rises north of east and the day is longest; noon altitude is 90° − ϕ + 23.44°.', make: () => ({ phi: 40, sunLon: 90, H: 315 }) },
   { id: 'december', group: 'The Sun', label: 'December solstice', note: 'λ = 270°, δ = −23.44°. The arc above the horizon is shortest; north of 66.56° N it vanishes.', make: () => ({ phi: 40, sunLon: 270, H: 330 }) },
-  { id: 'pv', group: 'The triangle', label: 'On the prime vertical', note: 'Due west: the angle at Z is 90°, so Napier gives sin h = sin δ / sin φ and cos H = tan δ / tan φ. It needs δ between 0° and φ.', make: () => ({ phi: 40, dec: 20, H: primeVerticalCrossing(40, 20)!.H, triangle: true }) },
-  { id: 'elongation', group: 'The triangle', label: 'Greatest elongation, q = 90°', note: 'When δ > φ the star never reaches the prime vertical. Its azimuth swings between two limits, where the right angle is at X: cos H = tan φ / tan δ.', make: () => ({ phi: 40, dec: 65, H: greatestElongation(40, 65)!.H, triangle: true }) },
-  { id: 'zenith', group: 'The triangle', label: 'Through the zenith, δ = φ', note: 'Stop at the zenith and side ZX is 0: no angle at Z, no azimuth. Play time and watch the azimuth jump from east to west.', make: () => ({ phi: 40, dec: 40, H: 354, triangle: true }) },
-  { id: 'rising', group: 'Horizon', label: 'Rising, h = 0°', note: 'ZX is exactly 90°, a quadrantal triangle. H = −H₀ and cos A = sin δ / cos φ.', make: () => ({ phi: 40, dec: 20, H: -diurnal(40, 20).H0!, triangle: true }) },
+  { id: 'vega', group: 'The triangle', label: 'Vega seen from 15° N, LST 21h 17m', note: 'A worked problem: α = 18h 37m and δ = 38° 48′. So H = 2h 40m, and the cosine rule gives h = 47° 38′ and A = 311° 59′ from the north.', make: () => ({ phi: 15, dec: 38.8, H: 40, triangle: true }) },
+  { id: 'pv', group: 'The triangle', label: 'On the prime vertical', note: 'Due west: the angle at Z is 90°, so Napier gives sin h = sin δ / sin ϕ and cos H = tan δ / tan ϕ. It needs δ between 0° and ϕ.', make: () => ({ phi: 40, dec: 20, H: primeVerticalCrossing(40, 20)!.H, triangle: true }) },
+  { id: 'elongation', group: 'The triangle', label: 'Greatest elongation, q = 90°', note: 'When δ > ϕ the star never reaches the prime vertical. Its azimuth swings between two limits, where the right angle is at X: cos H = tan ϕ / tan δ.', make: () => ({ phi: 40, dec: 65, H: greatestElongation(40, 65)!.H, triangle: true }) },
+  { id: 'zenith', group: 'The triangle', label: 'Through the zenith, δ = ϕ', note: 'Stop at the zenith and side ZX is 0: no angle at Z, no azimuth. Play time and watch the azimuth jump from east to west.', make: () => ({ phi: 40, dec: 40, H: 354, triangle: true }) },
+  { id: 'rising', group: 'Horizon', label: 'Rising, h = 0°', note: 'ZX is exactly 90°, a quadrantal triangle. H = −H₀ and cos A = sin δ / cos ϕ.', make: () => ({ phi: 40, dec: 20, H: -diurnal(40, 20).H0!, triangle: true }) },
   { id: 'setting', group: 'Horizon', label: 'Setting, h = 0°', note: 'The mirror image of rising: H = +H₀, and the azimuth is 360° minus the rising one.', make: () => ({ phi: 40, dec: 20, H: diurnal(40, 20).H0!, triangle: true }) },
-  { id: 'circumpolar', group: 'Horizon', label: 'Circumpolar limit, δ = 90° − φ', note: 'The path touches the north point at lower culmination. Raise δ by a hair and the star never sets.', make: () => ({ phi: 40, dec: 50, H: 180, view: 'meridian' }) },
-  { id: 'never', group: 'Horizon', label: 'Never-rises limit, δ = φ − 90°', note: 'Only the upper culmination reaches the horizon, at the south point. Lower δ and the star is never seen from here.', make: () => ({ phi: 40, dec: -50, H: 0, view: 'meridian' }) },
+  { id: 'circumpolar', group: 'Horizon', label: 'Circumpolar limit, δ = 90° − ϕ', note: 'The path touches the north point at lower culmination. Raise δ by a hair and the star never sets.', make: () => ({ phi: 40, dec: 50, H: 180, view: 'side' }) },
+  { id: 'never', group: 'Horizon', label: 'Never-rises limit, δ = ϕ − 90°', note: 'Only the upper culmination reaches the horizon, at the south point. Lower δ and the star is never seen from here.', make: () => ({ phi: 40, dec: -50, H: 0, view: 'side' }) },
 ];
 
 /* ---------- quiz ---------- */
@@ -141,14 +184,14 @@ export const quiz = {
     set({ mode: 'quiz', playing: false, controls: true, math: false });
     quiz.next(s.quiz?.kind ?? 'any');
   },
-  stop: () => { set({ mode: 'explore', playing: false, focus: [], ...(kept ?? {}) }); kept = null; },
+  stop: () => { set({ mode: 'home', playing: false, focus: [], ...(kept ?? {}) }); kept = null; },
   next: (kind?: QuizKind | 'any') => {
     const s = get(), k = kind ?? s.quiz?.kind ?? 'any';
     const q = makeQuestion(k === 'any' ? ANY[Math.floor(random() * ANY.length)] : k, random);
     const needsH = q.kind === 'altitude' || q.kind === 'azimuth';
     set({
       phi: q.phi, dec: q.dec, ra: q.ra, lst: norm360(q.ra + (q.kind === 'upper' ? 0 : q.kind === 'lower' ? 180 : q.H)), object: 'free', starId: null, playing: false, preset: null, focus: [],
-      layers: { ...s.layers, horizontal: true, hourAngle: true, celestial: false, ecliptic: false, trail: q.kind !== 'status', labels: true },
+      layers: { ...s.layers, horizontal: true, hourAngle: true, celestial: false, ecliptic: false, trail: q.kind !== 'status', labels: true, mount: false },
       triangle: needsH, moved: false, view: { id: 'overview', n: s.view.n + 1 },
       quiz: { kind: k, q, phase: 'ask', hint: false, given: null, verdict: null, error: null, slip: null, tally: s.quiz?.tally ?? { exact: 0, close: 0, wrong: 0 } },
     });
@@ -184,29 +227,63 @@ export function compute(phi: number, dec: number, ra: number, lst: number, az: A
     tri: pzxTriangle(phi, dec, H, pole), day: diurnal(phi, dec), ecl: equToEcl(ra, dec),
   };
 }
+/** The topics always count from the north and use the north pole; the choices in the full view are left alone. */
+export const conventions = (s: Pick<State, 'mode' | 'az' | 'pole'>): { az: AzConvention; pole: PoleChoice } => (s.mode === 'learn' ? { az: 'N', pole: 'NCP' } : { az: s.az, pole: s.pole });
 export type Computed = ReturnType<typeof compute>;
+/** The base of the leaning telescope as it stands in the drawing: set by hand, found from the two sightings, or on the pole. */
+export function mountOf(s: Pick<State, 'mode' | 'topic' | 'step' | 'mount' | 'hints' | 'phi'>) {
+  const extra = s.mode === 'learn' && s.topic === 'mount' ? topicOf('mount').steps[s.step].extra ?? [] : [], byHints = extra.includes('hints');
+  /* leaned onto the raised pole, with the zero of the dial where the hour angle is zero */
+  const onPole: Posture | null = extra.includes('equatorial') ? { tilt: 90 - Math.abs(s.phi), toward: s.phi < 0 ? 180 : 0, twist: s.phi < 0 ? 0 : 180 } : null;
+  const found = byHints ? solve(...s.hints) : null, posture = found?.posture ?? onPole ?? s.mount;
+  return { onPole: (onPole ? (s.phi < 0 ? -1 : 1) : 0) as -1 | 0 | 1, byHints, found, posture, base: found ? found.base : baseOf(posture) };
+}
+export const skyOf = (s: Pick<State, 'phi' | 'dec' | 'ra' | 'lst'>) => vecToAltaz(hadecToVec(H_OF(s), s.dec, s.phi));
 export function useComputed(): Computed {
-  const { phi, dec, ra, lst, az, pole } = useStore();
+  const s = useStore(), { phi, dec, ra, lst } = s, { az, pole } = conventions(s);
   return useMemo(() => compute(phi, dec, ra, lst, az, pole), [phi, dec, ra, lst, az, pole]);
 }
 /** While a question is open, results stay hidden everywhere: readouts, labels and derivations. */
 export const isHidden = (s: State) => s.mode === 'quiz' && s.quiz?.phase === 'ask';
 
 /* ---------- remembered between visits ---------- */
-const KEY = 'pzx.v1';
-const SAVED = ['fig', 'phi', 'dec', 'ra', 'lst', 'sunLon', 'object', 'starId', 'drive', 'az', 'pole', 'hours', 'layers', 'triangle', 'speed', 'math'] as const;
+const KEY = 'sphere.v2';
+const SAVED = ['fig', 'phi', 'dec', 'ra', 'lst', 'sunLon', 'object', 'starId', 'drive', 'az', 'pole', 'hours', 'layers', 'triangle', 'speed', 'look', 'mount'] as const;
 export function restore() {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    if (v?.look === 'dark') set({ look: 'dark' });
     if (!v || !['phi', 'dec', 'ra', 'lst', 'sunLon', 'speed'].every((k) => Number.isFinite(v[k]))) return;
     const pick = Object.fromEntries(SAVED.filter((k) => k in v).map((k) => [k, v[k]]));
     if (!v.fig || !['phi', 'dec', 'dip'].every((k) => Number.isFinite(v.fig[k])) || !['overhead', 'midnight', 'twilight', 'refraction'].includes(v.fig.id)) delete pick.fig;
-    set({ ...pick, layers: { ...ALL, ...v.layers }, ...(innerWidth < 1240 ? { math: false } : {}) } as Partial<State>);
+    if (!v.mount || !['tilt', 'toward', 'twist'].every((k) => Number.isFinite(v.mount[k]))) delete pick.mount;
+    if (v.look !== 'dark') delete pick.look;
+    set({ ...pick, layers: { ...ALL, ...v.layers }, } as Partial<State>);
   } catch { /* storage may be blocked: start from the defaults */ }
+}
+/** The address says where you are, so that Back, reload and a shared link work: #triangle/3, #figures, #quiz, #all. */
+const PLACES = { '': 'home', all: 'explore', figures: 'figures', quiz: 'quiz' } as const;
+const placeOf = (s: State) => (s.mode === 'learn' ? `${s.topic}/${s.step + 1}` : s.mode === 'home' ? '' : s.mode === 'explore' ? 'all' : s.mode);
+export function followAddress() {
+  const read = () => {
+    const [name, step] = location.hash.slice(1).split('/');
+    if (location.hash.slice(1) === placeOf(get())) return;
+    const t = TOPICS.find((x) => x.id === name);
+    if (t) act.learn(t.id, (Number(step) || 1) - 1); else act.mode(PLACES[name as keyof typeof PLACES] ?? 'home');
+  };
+  read(); addEventListener('hashchange', read);
+  useStore.subscribe((s, o) => {
+    if (s.mode === o.mode && s.topic === o.topic && s.step === o.step) return;
+    const to = placeOf(s); if (location.hash.slice(1) === to) return;
+    const url = to ? '#' + to : location.pathname + location.search;
+    /* a new place is a new entry in the history; a step inside a topic is not */
+    if (s.mode === 'learn' && o.mode === 'learn' && s.topic === o.topic) history.replaceState(null, '', url); else history.pushState(null, '', url);
+  });
 }
 export function remember() {
   let timer = 0;
   useStore.subscribe((s) => {
+    if (document.documentElement.dataset.theme !== s.look) document.documentElement.dataset.theme = s.look;
     if (s.mode === 'quiz') return;
     clearTimeout(timer);
     timer = window.setTimeout(() => {

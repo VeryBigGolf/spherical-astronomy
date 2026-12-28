@@ -12,7 +12,7 @@ export interface Inputs { phi: number; dec: number; ra: number; lst: number; az:
 /** Coloured symbols. The classes are the coordinate frames: hor, ha, cel, ecl, x. */
 const c = (k: string, s: string) => `\\htmlClass{k-${k}}{${s}}`;
 export const SYM = {
-  phi: '\\varphi', h: c('hor', 'h'), z: c('hor', 'z'), Z: c('hor', 'Z'), H: c('ha', 'H'), H0: c('ha', 'H_0'), dec: c('ha', '\\delta'),
+  phi: '\\phi', h: c('hor', 'h'), z: c('hor', 'z'), Z: c('hor', 'Z'), H: c('ha', 'H'), H0: c('ha', 'H_0'), dec: c('ha', '\\delta'),
   ra: c('cel', '\\alpha'), lst: c('cel', '\\mathrm{LST}'), q: c('x', 'q'), lon: c('ecl', '\\lambda'), lat: c('ecl', '\\beta'), eps: c('ecl', '\\varepsilon'),
   A: (k: AzConvention) => c('hor', `A_{\\mathrm ${k}}`),
 };
@@ -60,7 +60,7 @@ export function derive(i: Inputs): Section[] {
     out.push({
       id: 'azimuth', title: 'Azimuth: cosine rule for angle Z', arcs: ['angZ', 'A'],
       tex: `\\cos ${Z} = ${s1}\\frac{\\sin ${sd}-\\sin ${f}\\sin ${sh}}{\\cos ${f}\\cos ${sh}}`,
-      steps: [{ say: t.degenerate === 'pole-at-zenith' ? 'Here cos φ = 0: P and Z are the same point, so the triangle has no angle at Z.' : 'Here cos h = 0: X is at the zenith or the nadir, so it has no azimuth.', tex: `\\frac{0}{0}\\ \\Rightarrow\\ ${Z}\\ \\text{has no value}` }],
+      steps: [{ say: t.degenerate === 'pole-at-zenith' ? 'Here cos ϕ = 0: P and Z are the same point, so the triangle has no angle at Z.' : 'Here cos h = 0: X is at the zenith or the nadir, so it has no azimuth.', tex: `\\frac{0}{0}\\ \\Rightarrow\\ ${Z}\\ \\text{has no value}` }],
       note: t.degenerate === 'pole-at-zenith' ? `At a pole every horizontal direction is ${phi > 0 ? 'south' : 'north'}. The azimuth shown is measured from one chosen meridian, and changes only with H.` : undefined,
     });
   } else {
@@ -124,7 +124,7 @@ export function derive(i: Inputs): Section[] {
 
   /* rising and setting */
   const rs: Step[] = [{ say: 'On the horizon h = 0, so the altitude formula becomes', tex: `0=\\sin ${f}\\sin ${sd}+\\cos ${f}\\cos ${sd}\\cos ${H0}` }];
-  if (di.cosH0 === null) rs.push({ say: 'At a pole (φ = ±90°, or X at a celestial pole) altitude is constant, so there is no rising or setting.', tex: `${sh}=\\text{constant}=${c('hor', d(di.upper.h))}` });
+  if (di.cosH0 === null) rs.push({ say: 'At a pole (ϕ = ±90°, or X at a celestial pole) altitude is constant, so there is no rising or setting.', tex: `${sh}=\\text{constant}=${c('hor', d(di.upper.h))}` });
   else {
     rs.push({ tex: `\\cos ${H0}=-\\tan ${p(phi, 'phi')}\\tan ${p(dec, 'ha')}=${n(di.cosH0)}` });
     if (di.status !== 'rises-sets')
@@ -150,9 +150,9 @@ export function derive(i: Inputs): Section[] {
     tex: lines(`${sh}_{\\text{upper}} &= 90^\\circ-|${f}-${sd}|`, `${sh}_{\\text{lower}} &= |${f}+${sd}|-90^\\circ`),
     steps: [
       { say: 'Set H = 0. The sum becomes a single cosine.', tex: lines(`\\sin ${sh} &= \\cos(${f}-${sd})`, `${sh}_{\\text{upper}} &= ${c('hor', d(di.upper.h))}`) },
-      { say: di.upper.A === null ? 'X passes through the zenith.' : di.upper.A === 0 ? 'δ > φ: it culminates north of the zenith.' : 'δ < φ: it culminates south of the zenith.', tex: di.upper.A === null ? `${sd}=${f}` : `${sA}=${c('hor', d(toConvention(di.upper.A, az), 0))}` },
+      { say: di.upper.A === null ? 'X passes through the zenith.' : di.upper.A === 0 ? 'δ > ϕ: it culminates north of the zenith.' : 'δ < ϕ: it culminates south of the zenith.', tex: di.upper.A === null ? `${sd}=${f}` : `${sA}=${c('hor', d(toConvention(di.upper.A, az), 0))}` },
       { say: 'Set H = 180°.', tex: lines(`\\sin ${sh} &= -\\cos(${f}+${sd})`, `${sh}_{\\text{lower}} &= ${c('hor', d(di.lower.h))}`) },
-      { say: `Never sets when the lower one is not below 0°; never rises when the upper one is not above 0°. At φ = ${n(phi, 2).replace('-', MINUS)}°:`, tex: lines(`&\\text{circumpolar: }${sd} ${south ? '\\le' : '\\ge'} ${c('ha', d(south ? -lim : lim))}`, `&\\text{never rises: }${sd} ${south ? '\\ge' : '\\le'} ${c('ha', d(south ? lim : -lim))}`) },
+      { say: `Never sets when the lower one is not below 0°; never rises when the upper one is not above 0°. At ϕ = ${n(phi, 2).replace('-', MINUS)}°:`, tex: lines(`&\\text{circumpolar: }${sd} ${south ? '\\le' : '\\ge'} ${c('ha', d(south ? -lim : lim))}`, `&\\text{never rises: }${sd} ${south ? '\\ge' : '\\le'} ${c('ha', d(south ? lim : -lim))}`) },
     ],
   });
 

@@ -1,4 +1,4 @@
-/** The finished page as an SVG file: the same lines, weights and letters that are on screen, always in ink on white. */
+/** The finished page as an SVG file: the same lines, weights and letters that are on screen, in ink on white, or in colour. */
 import { height, onPage } from '../astro/page';
 import type { Vec3 } from '../astro/sphere';
 import { fold, rimOnScreen, UNI, usePage } from './fold';
@@ -7,7 +7,7 @@ import { placed } from './Labels';
 
 const R = 300, C = 390;
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const NAMES: Record<string, string> = { varphi: 'φ', delta: 'δ', alpha: 'α', beta: 'β', lambda: 'λ', angle: '∠', odot: '⊙', zeta: 'ζ', circ: '°', prime: '′' };
+const NAMES: Record<string, string> = { phi: 'ϕ', delta: 'δ', alpha: 'α', beta: 'β', lambda: 'λ', theta: 'θ', angle: '∠', odot: '⊙', zeta: 'ζ', circ: '°', prime: '′' };
 
 /** The few KaTeX strings the labels use, as SVG text: italic letters, upright digits and names, subscripts. */
 export function texRuns(tex: string): string {
@@ -19,7 +19,7 @@ export function texRuns(tex: string): string {
     const m = /^\\(mathrm|rm)\s*\{([^}]*)\}/.exec(t.slice(i));
     if (m) { i += m[0].length; run(m[2], 'up', sub); return; }
     const n = /^\\([a-z]+)\s?/.exec(t.slice(i));
-    if (n) { i += n[0].length; run(NAMES[n[1]] ?? '', /[φδαβλζ]/.test(NAMES[n[1]] ?? '') ? 'it' : 'up', sub); return; }
+    if (n) { i += n[0].length; run(NAMES[n[1]] ?? '', /[ϕδαβλζ]/.test(NAMES[n[1]] ?? '') ? 'it' : 'up', sub); return; }
     run(t[i], /[A-Za-z]/.test(t[i]) ? 'it' : 'up', sub); i++;
   };
   while (i < t.length) { if (t[i] === '_') { i++; atom(true); } else atom(false); }
@@ -27,7 +27,9 @@ export function texRuns(tex: string): string {
 }
 
 export function figureSvg(): string {
-  const { ink, side } = usePage.getState(), p = { side, bow: fold.bow }, black = ink === 'black';
+  const { ink } = usePage.getState(), f0 = fold.frame, p = { frame: f0, bow: fold.bow }, black = ink === 'black';
+  /* coloured inks are made for the look that is on: keep its paper with them */
+  const css = getComputedStyle(document.documentElement), dark = !black && css.colorScheme === 'dark', INK = dark ? css.getPropertyValue('--text').trim() : '#111', PAPER = dark ? css.getPropertyValue('--paper').trim() : '#fff';
   const at = (v: Vec3) => { const [x, y] = onPage(v, p); return [C + R * x, C - R * y] as const; };
   const f = (n: number) => n.toFixed(1);
   /* the hidden half: faint dashes, or nothing in the textbook figures */
@@ -35,10 +37,10 @@ export function figureSvg(): string {
   const parts: string[] = [], over: string[] = [];
   for (const get of plotted.values()) for (const m of get()) {
     if (m.opacity < 0.03) continue;
-    const col = black ? '#111' : m.color, fade = m.opacity < 0.95 ? ` opacity="${m.opacity.toFixed(2)}"` : '';
-    const seen = (v: Vec3) => !m.sphere || height(v, side) > -0.004;
+    const col = black ? INK : m.color, fade = m.opacity < 0.95 ? ` opacity="${m.opacity.toFixed(2)}"` : '';
+    const seen = (v: Vec3) => !m.sphere || height(v, f0) > -0.004;
     if (m.area) {
-      if (m.points.every((v) => height(v, side) > -0.02)) parts.unshift(`<path d="M${m.points.map((v) => at(v).map(f).join(' ')).join('L')}z" fill="${col}"${fade}/>`);
+      if (m.points.every((v) => height(v, f0) > -0.02)) parts.unshift(`<path d="M${m.points.map((v) => at(v).map(f).join(' ')).join('L')}z" fill="${col}"${fade}/>`);
     } else if (m.dot) {
       if (!seen(m.dot.at)) continue;
       const [x, y] = at(m.dot.at), r = m.dot.size, k = m.dot.kind ?? 'dot';
@@ -65,12 +67,12 @@ export function figureSvg(): string {
   /* letters: from the places they have on screen, scaled to the file */
   const [cx, cy, r] = rimOnScreen;
   const text = [...placed.values()].map(({ l, x, y, turn }) => {
-    const X = C + ((x - cx) / r) * R, Y = C + ((y - cy) / r) * R, col = black || !l.frame ? '#111' : getComputedStyle(document.documentElement).getPropertyValue(`--f-${l.frame}`).trim();
+    const X = C + ((x - cx) / r) * R, Y = C + ((y - cy) / r) * R, col = black || !l.frame ? INK : css.getPropertyValue(`--f-${l.frame}`).trim();
     const size = l.strong ? 21 : 17, body = (l.tex ? `<tspan font-family="'Times New Roman',Times,serif">${texRuns(l.tex)}</tspan>` : '') + (l.text ? `<tspan font-family="Arial,Helvetica,sans-serif" font-size="${size - 3}">${l.tex ? ' ' : ''}${esc(l.text)}</tspan>` : '');
-    return `<text x="${f(X)}" y="${f(Y)}" font-size="${size}" text-anchor="middle" dominant-baseline="central" fill="${col}" stroke="#fff" stroke-width="5" stroke-linejoin="round" paint-order="stroke"${turn ? ` transform="rotate(${f(turn)} ${f(X)} ${f(Y)})"` : ''}>${body}</text>`;
+    return `<text x="${f(X)}" y="${f(Y)}" font-size="${size}" text-anchor="middle" dominant-baseline="central" fill="${col}" stroke="${PAPER}" stroke-width="5" stroke-linejoin="round" paint-order="stroke"${turn ? ` transform="rotate(${f(turn)} ${f(X)} ${f(Y)})"` : ''}>${body}</text>`;
   });
   const title = document.querySelector('[data-caption]')?.textContent ?? 'Celestial sphere';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${2 * C} ${2 * C}" width="${2 * C}" height="${2 * C}"><title>${esc(title)}</title><rect width="100%" height="100%" fill="#fff"/><circle cx="${C}" cy="${C}" r="${R}" fill="none" stroke="#111" stroke-width="2"/>${parts.join('')}${over.join('')}${text.join('')}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${2 * C} ${2 * C}" width="${2 * C}" height="${2 * C}"><title>${esc(title)}</title><rect width="100%" height="100%" fill="${PAPER}"/><circle cx="${C}" cy="${C}" r="${R}" fill="none" stroke="${INK}" stroke-width="2"/>${parts.join('')}${over.join('')}${text.join('')}</svg>`;
 }
 export function saveText(text: string, name: string, type: string) {
   const url = URL.createObjectURL(new Blob([text], { type })), a = document.createElement('a');

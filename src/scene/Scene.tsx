@@ -6,15 +6,19 @@ import {
   add, altazToVec, cosd, eclToVec, equatorialBasis, hadecToVec, scale, separation, sind, type Vec3,
 } from '../astro/sphere';
 import { FIELD } from '../astro/stars';
-import { type Computed, isHidden, type State, useComputed, useStore } from '../store';
+import { read } from '../astro/mount';
+import { type Computed, conventions, isHidden, mountOf, skyOf, type State, useComputed, useStore } from '../store';
+import { showOf } from '../topics';
+import { EarthWorld, OnGround } from './Earth';
+import { mountLabels, MountLines, mountShapes } from './Mount';
 import { arc, circle, eclipticArc, horizonArc, parallel, radius, sweep, triangleMesh, wedge } from './curves';
 import { DEPTH, type Dot, Dots, Heads, Ink, type Tip, usePlotted } from './Ink';
 import { buildFigure, type FigDot, type FigFrame } from '../astro/figures';
-import { fold, onPaper, PRESS, UNI, usePage } from './fold';
+import { fold, onPaper, PRESS, sideOn, UNI, usePage } from './fold';
 import { buildLabels } from './labelText';
 import { type Label, LabelDriver, LabelLayer } from './Labels';
-import { Clock, pageZoom, Rig } from './Rig';
-import { useInks } from './theme';
+import { Clock, fromSpace, pageZoom, Rig } from './Rig';
+import { type Inks, useInks } from './theme';
 
 /** Every arc that carries a number, as points. One function, so that lines and labels cannot disagree. */
 export function shapes(s: Pick<State, 'phi' | 'dec' | 'ra' | 'lst' | 'az' | 'pole'>, c: Computed) {
@@ -31,6 +35,8 @@ export function shapes(s: Pick<State, 'phi' | 'dec' | 'ra' | 'lst' | 'az' | 'pol
     angP: wedge(pole, Z, X, mark(9, PZ, PX)), angZ: wedge(Z, pole, X, mark(9, PZ, ZX)), angX: wedge(X, pole, Z, mark(9, PX, ZX)),
     /* the same two angles as they are marked on the page */
     pageP: wedge(pole, Z, X, mark(15, PZ, PX), 0.5), pageZ: wedge(Z, pole, X, mark(13, PZ, ZX), 0.5),
+    /* the height of the raised pole above the horizon */
+    lift: sweep(0, Math.abs(phi), (a) => [0, (phi < 0 ? -1 : 1) * cosd(a), sind(a)]),
     alt: sweep(0, c.h, (h) => altazToVec(h, c.AN)), az: horizonArc(from, from + c.A),
     dec: sweep(0, dec, (x) => hadecToVec(H, x, phi)), H: sweep(0, H, (x) => hadecToVec(x, 0, phi)),
     ra: radius(sweep(lst, lst - ra, (x) => hadecToVec(x, 0, phi)), 1.045), lst: radius(sweep(0, lst, (x) => hadecToVec(x, 0, phi)), 1.09),
@@ -75,8 +81,8 @@ function Fill({ geo, color, opacity, order, sphere = false, paper = 0, edge }: {
   const mat = useMemo(() => new THREE.ShaderMaterial({
     transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { uColor: { value: new THREE.Color() }, uOpacity: { value: 1 }, uSphere: { value: 0 }, uPaper: { value: 0 }, ...UNI },
     vertexShader: `varying vec3 vP; ${PRESS} void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(press(vP, uFlat), 1.0); }`,
-    fragmentShader: `uniform vec3 uColor; uniform vec3 uInk; uniform float uMono; uniform float uOpacity; uniform float uPaper; uniform float uFlat; uniform float uSide; varying vec3 vP; ${DEPTH} void main(){ if (uSphere < 0.5 && length(cameraPosition) < 1.0) discard; float under = 1.0 - smoothstep(-0.003, 0.0, vP.z);
-      gl_FragColor = vec4(mix(uColor, uInk, uMono), mix(uOpacity * mix(1.0, 0.6, under * uSphere), uPaper, uFlat) * mix(1.0, mix(0.62, 0.0, uFlat), farSide(vP)));
+    fragmentShader: `uniform vec3 uColor; uniform vec3 uInk; uniform float uMono; uniform float uOpacity; uniform float uPaper; uniform float uFlat; uniform vec3 uN; varying vec3 vP; ${DEPTH} void main(){ if (uSphere < 0.5 && length(cameraPosition) < 1.0) discard; float under = 1.0 - smoothstep(-0.003, 0.0, vP.z);
+      gl_FragColor = vec4(mix(uColor, uInk, uMono), mix(uOpacity * mix(1.0, 0.6, under * uSphere * (1.0 - uGeo)), uPaper, uFlat) * mix(1.0, mix(0.62, 0.0, uFlat), farSide(vP)));
       #include <colorspace_fragment>
     }`,
   }), []);
@@ -93,7 +99,7 @@ const disk = (u: Vec3, v: Vec3) => {
 const mesh = (a: Vec3, b: Vec3, c: Vec3) => { const t = triangleMesh(a, b, c), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(t.pos, 3)); g.setIndex(t.idx); return g; };
 
 function Sky() {
-  const { layers: L, phi, lst, triangle, mode } = useStore();
+  const { phi, lst } = useStore(), quiz = useStore((s) => s.mode === 'quiz'), L = showOf(useStore()), triangle = L.dim;
   const k = useInks();
   const m = useMemo(() => {
     const x = hadecToVec(lst, 0, phi), y = hadecToVec(lst - 90, 0, phi), { P } = equatorialBasis(phi);
@@ -106,7 +112,7 @@ function Sky() {
   }, [k.ink]);
   const { invalidate } = useThree();
   useEffect(() => invalidate(), [m, invalidate]);
-  const off = triangle || mode === 'quiz' ? 0.45 : 1;
+  const off = triangle || quiz ? 0.45 : 1;
   return (
     <group matrixAutoUpdate={false} matrix={m} matrixWorldNeedsUpdate>
       {L.stars && <Dots dots={field} order={1} opacity={0.78 * off} hollow={false} paper={0} />}
@@ -115,11 +121,11 @@ function Sky() {
   );
 }
 
-/** The page itself: a sheet lying in the meridian plane, sized to the window. */
+/** The page itself: a sheet that faces the reader, sized to the window. */
 function Sheet({ color, edge }: { color: string; edge: string }) {
   const mat = useMemo(() => new THREE.ShaderMaterial({
-    transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { uC: { value: new THREE.Color() }, uE: { value: new THREE.Color() }, uA: { value: 0 }, uHalf: { value: new THREE.Vector3(1, 1, 0) } },
-    vertexShader: 'uniform vec3 uHalf; varying vec2 q; void main(){ q = position.xy; gl_Position = projectionMatrix * viewMatrix * vec4(0.0, position.x * uHalf.x, position.y * uHalf.y + uHalf.z, 1.0); }',
+    transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { uC: { value: new THREE.Color() }, uE: { value: new THREE.Color() }, uA: { value: 0 }, uHalf: { value: new THREE.Vector3(1, 1, 0) }, uR: UNI.uR, uU: UNI.uU },
+    vertexShader: 'uniform vec3 uHalf; uniform vec3 uR; uniform vec3 uU; varying vec2 q; void main(){ q = position.xy; gl_Position = projectionMatrix * viewMatrix * vec4(uR * (position.x * uHalf.x) + uU * (position.y * uHalf.y + uHalf.z), 1.0); }',
     fragmentShader: `uniform vec3 uC; uniform vec3 uE; uniform float uA; varying vec2 q; void main(){ vec2 d = (1.0 - abs(q)) / max(fwidth(q), vec2(1e-5)); float e = 1.0 - smoothstep(0.6, 1.6, min(d.x, d.y)); gl_FragColor = vec4(mix(uC, uE, e), uA);
       #include <colorspace_fragment>
     }`,
@@ -136,15 +142,39 @@ function Sheet({ color, edge }: { color: string; edge: string }) {
 
 interface Cast { host: React.RefObject<HTMLDivElement | null>; hover: number | null }
 function World(p: Cast) {
-  const k = useInks(), figures = useStore((s) => s.mode === 'figures');
+  const k = useInks(), figures = useStore((s) => s.mode === 'figures'), space = useStore(fromSpace), ground = useStore((s) => s.mode !== 'figures' && (!fromSpace(s) || showOf(s).earth >= 3));
+  /* the Earth stays for a moment while it shrinks to a point */
+  const [shrinking, setShrinking] = useState(false), was = useRef(space);
+  useEffect(() => {
+    if (was.current === space) return;
+    was.current = space; setShrinking(!space); if (space) return;
+    const t = setTimeout(() => setShrinking(false), 1400); return () => clearTimeout(t);
+  }, [space]);
   UNI.uInk.value.set(k.ink); UNI.uBack.value = figures ? 0 : 0.3;
   return (
     <>
       <Sheet color={k.paper} edge={k.edge} />
       <Skin color={k.ink} ground={k.hor} dark={k.dark} />
       <Ink points={RIM} color={k.ink} width={1.2} pen={2} opacity={0.75} sphere={false} order={2} limb />
-      {figures ? <FigureWorld host={p.host} /> : <SkyWorld {...p} />}
+      {!figures && <Ground k={k} full={ground} />}
+      {(space || shrinking) && <EarthWorld k={k} Fill={Fill} portal={(labels, lines, keep) => (space ? <LabelPortal labels={labels} host={p.host} keep={keep} lines={lines} /> : null)} />}
+      {figures ? <FigureWorld host={p.host} /> : !space && <SkyWorld {...p} />}
     </>
+  );
+}
+/** The horizon and the person on it. The same piece of ground in every view. */
+function Ground({ k, full }: { k: Inks; full: boolean }) {
+  const plane = useMemo(() => disk([0, 1, 0], [1, 0, 0]), []), scope = useStore((s) => showOf(s).mount > 0), space = useStore(fromSpace), begun = useStore((s) => !fromSpace(s) || showOf(s).earth >= 2);
+  return (
+    <OnGround>
+      {full && <>
+        <Fill geo={plane} color={k.hor} opacity={k.dark ? 0.13 : 0.12} order={2} />
+        <Ink points={HORIZON} color={k.hor} width={2.4} order={6} />
+        {!space && <Ink points={TICKS} pairs color={k.hor} width={1} opacity={0.75} order={4} paper={0} />}
+        <Ink points={CARDINALS} pairs color={k.hor} width={1} opacity={0.5} sphere={false} order={4} paper={0} />
+      </>}
+      {begun && !scope && <Observer color={k.ink} />}
+    </OnGround>
   );
 }
 
@@ -180,16 +210,15 @@ function Drops({ points, color }: { points: Vec3[]; color: string }) {
 function SkyWorld({ host, hover }: Cast) {
   const s = useStore(), c = useComputed(), k = useInks();
   const hidden = isHidden(s);
-  const { phi, dec, ra, lst, az, pole, layers: L, triangle: T } = s;
+  const { phi, dec, ra, lst } = s, { az, pole } = conventions(s), L = showOf(s);
   const g = useMemo(() => shapes({ phi, dec, ra, lst, az, pole }, c), [phi, dec, ra, lst, az, pole, c]);
   const fixed = useMemo(() => {
     const { P, Q, W } = equatorialBasis(phi);
     return { P, equator: sweep(0, 360, (H) => hadecToVec(H, 0, phi)), axis: [P, scale(P, -1)] as Vec3[], disk: disk(Q, W), ew: [W, scale(W, -1)] };
   }, [phi]);
-  const horizonDisk = useMemo(() => disk([0, 1, 0], [1, 0, 0]), []);
   const trail = useMemo(() => parallel(dec, phi), [dec, phi]);
   const arrow = useMemo(() => tip(sweep(c.H + 6, c.H + 12, (H) => hadecToVec(H, dec, phi))), [c.H, dec, phi]);
-  const paper = usePage(onPaper);
+  const paper = usePage(onPaper), flatMarks = usePage((x) => onPaper(x) && sideOn(x)), side = usePage(sideOn);
   const ecl = useMemo(() => {
     const at = (l: number, b = 0) => eclToVec(l, b, phi, lst);
     return { circle: eclipticArc(0, 360, phi, lst), disk: disk(at(0), at(90)), pole: at(0, 90), poleS: at(0, -90) };
@@ -197,9 +226,10 @@ function SkyWorld({ host, hover }: Cast) {
   const raTicks = useMemo(() => Array.from({ length: 24 }, (_, i) => hadecToVec(lst - i * 15, 0, phi)).flatMap((v, i) => [scale(v, i % 6 ? 1.022 : 1.045), scale(v, i % 6 ? 1.0 : 1.0)]), [lst, phi]);
   const fill = useMemo(() => mesh(g.X, g.pole, [0, 0, 1]), [g]), solid = separation(g.pole, [0, 0, 1]) < 179.9;
   const quizBlind = hidden && s.quiz!.q.kind === 'status';
+  const mv = mountOf(s), sky = skyOf(s), dial = read(g.X, mv.base), m = L.mount ? mountShapes(mv, g.X, dial, s.hints) : null;
   const compact = useThree((t) => t.size.width < 600);
-  const labels = useMemo(() => buildLabels(s, c, g, hidden, quizBlind, hover, compact, paper), [s, c, g, hidden, quizBlind, hover, compact, paper]);
-  const tri = T && !quizBlind, dim = tri;
+  const labels = useMemo(() => [...buildLabels({ ...s, az, pole }, L, c, g, hidden, quizBlind, hover, compact, paper, flatMarks), ...(m ? mountLabels(L, m, mv, sky, dial) : [])], [s, c, g, hidden, quizBlind, hover, compact, paper, flatMarks]);
+  const tri = L.tri > 1, dim = L.dim;
   const day = c.day;
 
   const vertical = useMemo(() => (c.azDefined ? sweep(90, 0, (h) => altazToVec(h, c.AN)) : []), [c.AN, c.azDefined]);
@@ -208,13 +238,13 @@ function SkyWorld({ host, hover }: Cast) {
 
   const dots = useMemo(() => {
     const d: Dot[] = [
-      { at: [0, 0, 1], size: 3.6, color: k.ink }, ...(paper ? [] : [{ at: [0, 0, -1] as Vec3, size: 3, color: k.ink }]),
-      { at: fixed.P, size: 4, color: k.ha }, { at: scale(fixed.P, -1), size: 4, color: k.ha },
+      { at: [0, 0, 1], size: 3.6, color: k.ink }, ...(paper || !L.plumb ? [] : [{ at: [0, 0, -1] as Vec3, size: 3, color: k.ink }]),
+      ...(L.poles || L.tri ? [{ at: fixed.P, size: 4, color: k.ha }, ...(L.poles ? [{ at: scale(fixed.P, -1), size: 4, color: k.ha }] : [])] : []),
     ];
-    if (L.ecliptic) d.push({ at: g.aries, size: 4, color: k.ecl, kind: 'diamond' }, { at: scale(g.aries, -1), size: 4, color: k.ecl, kind: 'diamond' }, { at: ecl.pole, size: 2.6, color: k.ecl }, { at: ecl.poleS, size: 2.6, color: k.ecl });
-    else if (L.celestial) d.push({ at: g.aries, size: 4, color: k.ecl, kind: 'diamond' });
+    if (L.ecl) d.push({ at: g.aries, size: 4, color: k.ecl, kind: 'diamond' }, { at: scale(g.aries, -1), size: 4, color: k.ecl, kind: 'diamond' }, { at: ecl.pole, size: 2.6, color: k.ecl }, { at: ecl.poleS, size: 2.6, color: k.ecl });
+    else if (L.cel) d.push({ at: g.aries, size: 4, color: k.ecl, kind: 'diamond' });
     return d;
-  }, [k, fixed.P, L.ecliptic, L.celestial, g.aries, ecl, paper]);
+  }, [k, fixed.P, L.ecl, L.cel, L.poles, L.plumb, L.tri, g.aries, ecl, paper]);
   const dayDots = useMemo(() => {
     const d: Dot[] = [];
     if (g.rise && g.set) d.push({ at: g.rise, size: 5, color: k.x, kind: 'diamond' }, { at: g.set, size: 5, color: k.x, kind: 'diamond' });
@@ -223,33 +253,28 @@ function SkyWorld({ host, hover }: Cast) {
   }, [g.rise, g.set, g.upper, g.lower, k.x]);
   const star = useMemo<Dot[]>(() => [{ at: g.X, size: s.object === 'sun' ? 8 : 6.5, color: k.x }, { at: g.X, size: s.object === 'sun' ? 13 : 11, color: k.x, kind: 'ring' }], [g.X, k.x, s.object]);
   const heads = useMemo(() => ({ az: tip(g.az), H: tip(g.H), ra: tip(g.ra), lst: tip(g.lst), lon: tip(g.lon) }), [g]);
-  const lines = useMemo(() => [fixed.equator, HORIZON, CIRCLE, ...(L.trail && !quizBlind && !tri ? [trail] : []), ...(L.ecliptic ? [ecl.circle] : []), ...(tri ? [g.PZ, g.PX, g.ZX, ...[paper ? g.pageP : g.angP, paper ? g.pageZ : g.angZ, g.angX].flatMap((w) => (w ? [w.line] : []))] : [vertical, hourCircle])], [fixed, trail, ecl, g, tri, vertical, hourCircle, L.trail, L.ecliptic, quizBlind, paper]);
+  const lines = useMemo(() => [...(L.equator ? [fixed.equator] : []), HORIZON, CIRCLE, ...(L.trail && !quizBlind && !tri ? [trail] : []), ...(L.ecl ? [ecl.circle] : []), ...(m ? [m.ring, m.tilt, ...(L.mount === 3 ? [m.ZX, m.QX] : [])] : []), ...(tri ? [g.PZ, g.PX, g.ZX, ...[flatMarks ? g.pageP : g.angP, flatMarks ? g.pageZ : g.angZ, g.angX].flatMap((w) => (w ? [w.line] : []))] : [...(L.h ? [vertical] : []), ...(L.dec ? [hourCircle] : [])])], [s, fixed, trail, ecl, g, tri, vertical, hourCircle, L.trail, L.ecl, quizBlind, paper]);
   const dayTick = (v: Vec3) => arc(hadecOffset(v, fixed.P, -4), hadecOffset(v, fixed.P, 4));
 
   return (
     <>
       <Sky />
 
-      {/* horizon: the observer's ground */}
-      <Fill geo={horizonDisk} color={k.hor} opacity={k.dark ? 0.13 : 0.12} order={2} />
-      <Ink points={HORIZON} color={k.hor} width={2.4} order={6} />
-      <Ink points={TICKS} pairs color={k.hor} width={1} opacity={0.75} order={4} paper={0} />
-      <Ink points={CARDINALS} pairs color={k.hor} width={1} opacity={0.5} sphere={false} order={4} paper={0} />
-      <Observer color={k.ink} />
-
       {/* meridian and prime vertical */}
-      <Ink points={MERIDIAN} color={k.ink} width={1.6} pen={2} opacity={0.85} ids={['meridian']} dim={dim && !paper} />
-      <Ink points={PLUMB} color={k.ink} width={0.9} opacity={0.45} dash sphere={false} order={3} dim={dim} paper={0} />
-      {L.horizontal && <Ink points={PRIME} color={k.hor} width={1.1} opacity={0.75} dim={dim} paper={0} />}
+      {L.meridian && <Ink points={MERIDIAN} color={k.ink} width={1.6} opacity={0.85} ids={['meridian']} dim={dim && !paper} />}
+      {L.plumb && <Ink points={PLUMB} color={k.ink} width={0.9} opacity={0.45} dash sphere={false} order={3} dim={dim} paper={0} />}
+      {L.prime && <Ink points={PRIME} color={k.hor} width={1.1} opacity={0.75} dim={dim} paper={0} />}
       {L.gridHor && GRID_HOR.map((p, i) => <Ink key={i} points={p} color={k.hor} width={0.9} opacity={0.34} order={3} dim={dim} />)}
 
       {/* equator and axis */}
-      <Fill geo={fixed.disk} color={k.ha} opacity={dim ? 0.02 : 0.055} order={2} />
-      <Ink points={fixed.equator} color={k.ha} width={1.9} dim={dim} />
-      <Ink points={fixed.axis} color={k.ha} width={1.1} opacity={0.7} sphere={false} order={3} dim={dim} paper={0} />
+      {L.equator && <Fill geo={fixed.disk} color={k.ha} opacity={dim ? 0.02 : 0.055} order={2} />}
+      {L.equator && <Ink points={fixed.equator} color={k.ha} width={1.9} dim={dim} />}
+      {L.poles && <Ink points={fixed.axis} color={k.ha} width={1.1} opacity={0.7} sphere={false} order={3} dim={dim} paper={0} />}
+
+      {s.mode === 'learn' && s.topic === 'turning' && s.step === 0 && <Ink points={g.lift} color={k.x} width={4} order={8} />}
 
       {/* ecliptic */}
-      {L.ecliptic && <>
+      {L.ecl && <>
         <Fill geo={ecl.disk} color={k.ecl} opacity={dim ? 0.03 : 0.08} order={2} />
         <Ink points={ecl.circle} color={k.ecl} width={1.8} ids={['ecliptic']} dim={dim} />
         <Ink points={g.lon} color={k.ecl} width={4} ids={['lon']} dim={dim} />
@@ -259,23 +284,23 @@ function SkyWorld({ host, hover }: Cast) {
       </>}
 
       {/* horizontal coordinates of X */}
-      {L.horizontal && !quizBlind && <>
+      {L.h && <>
         <Ink points={vertical} color={k.hor} width={1.2} opacity={0.8} dim={dim} />
         {c.azDefined && <Ink points={g.alt} color={k.hor} width={tri ? 2 : 4} ids={['h']} dim={dim} />}
-        {c.azDefined && !hidden && <Ink points={g.az} color={k.hor} width={4.4} ids={['A']} dim={dim} order={7} />}
-        {c.azDefined && !hidden && <Heads tips={heads.az} color={k.hor} ids={['A']} dim={dim} />}
+        {L.A && c.azDefined && !hidden && <Ink points={g.az} color={k.hor} width={4.4} ids={['A']} dim={dim} order={7} />}
+        {L.A && c.azDefined && !hidden && <Heads tips={heads.az} color={k.hor} ids={['A']} dim={dim} />}
       </>}
 
       {/* hour angle and declination */}
-      {L.hourAngle && <>
-        <Ink points={hourCircle} color={k.ha} width={1.2} opacity={0.8} dim={dim} />
-        <Ink points={g.dec} color={k.ha} width={tri ? 2 : 4} ids={['dec']} dim={dim} />
+      {(L.dec || L.H) && <Ink points={hourCircle} color={k.ha} width={1.2} opacity={0.8} dim={dim} />}
+      {L.dec && <Ink points={g.dec} color={k.ha} width={tri ? 2 : 4} ids={['dec']} dim={dim} />}
+      {L.H && <>
         <Ink points={g.H} color={k.ha} width={4.4} ids={['H']} dim={dim} order={7} />
         <Heads tips={heads.H} color={k.ha} ids={['H']} dim={dim} />
       </>}
 
       {/* right ascension and sidereal time, just outside the equator so that LST = H + α can be read off */}
-      {L.celestial && !hidden && <>
+      {L.cel && !hidden && <>
         <Ink points={raTicks} pairs color={k.cel} width={1.1} opacity={0.8} dim={dim} paper={0} />
         <Ink points={g.ra} color={k.cel} width={3} ids={['ra']} dim={dim} />
         <Heads tips={heads.ra} color={k.cel} ids={['ra']} dim={dim} />
@@ -284,9 +309,11 @@ function SkyWorld({ host, hover }: Cast) {
       </>}
 
       {/* the day of X */}
-      {L.trail && !quizBlind && <>
+      {L.trail && <>
         <Ink points={trail} color={k.x} width={1.9} opacity={tri ? 0.55 : 0.95} ids={['trail']} order={6} />
         <Heads tips={arrow} color={k.x} opacity={tri ? 0.55 : 0.95} />
+      </>}
+      {L.day && <>
         <Dots dots={dayDots} order={8} opacity={tri ? 0.5 : 1} />
         <Ink points={dayTick(g.upper)} color={k.x} width={2} opacity={tri ? 0.5 : 1} ids={['upper']} order={7} />
         <Ink points={dayTick(g.lower)} color={k.x} width={2} opacity={tri ? 0.5 : 1} ids={['lower']} order={7} />
@@ -302,13 +329,15 @@ function SkyWorld({ host, hover }: Cast) {
         <Ink points={g.PZ} color={k.ink} width={3.6} ids={['PZ']} order={10} />
         <Ink points={g.PX} color={k.ha} width={3.6} ids={['PX']} order={10} />
         <Ink points={g.ZX} color={k.hor} width={3.6} ids={['ZX']} order={10} />
-        {g.angP && <Ink points={g.angP.line} color={k.ha} width={2} paper={0} ids={paper ? undefined : ['angP']} order={9} />}
-        {g.angZ && c.tri.Z !== null && <Ink points={g.angZ.line} color={k.hor} width={2} paper={0} ids={paper ? undefined : ['angZ']} order={9} />}
-        {g.pageP && <Ink points={g.pageP.line} color={k.ha} width={2} solid={0} ids={paper ? ['angP'] : undefined} order={9} />}
-        {g.pageZ && c.tri.Z !== null && <Ink points={g.pageZ.line} color={k.hor} width={2} solid={0} ids={paper ? ['angZ'] : undefined} order={9} />}
+        {L.tri > 2 && <>
+        {g.angP && <Ink points={g.angP.line} color={k.ha} width={2} paper={side ? 0 : 1} ids={flatMarks ? undefined : ['angP']} order={9} />}
+        {g.angZ && c.tri.Z !== null && <Ink points={g.angZ.line} color={k.hor} width={2} paper={side ? 0 : 1} ids={flatMarks ? undefined : ['angZ']} order={9} />}
+        {g.pageP && <Ink points={g.pageP.line} color={k.ha} width={2} solid={0} paper={side ? 1 : 0} ids={flatMarks ? ['angP'] : undefined} order={9} />}
+        {g.pageZ && c.tri.Z !== null && <Ink points={g.pageZ.line} color={k.hor} width={2} solid={0} paper={side ? 1 : 0} ids={flatMarks ? ['angZ'] : undefined} order={9} />}
         {g.angX && c.tri.X !== null && <Ink points={g.angX.line} color={k.x} width={2} ids={['angX']} order={9} />}
+        </>}
       </>}
-      {!tri && L.horizontal && !hidden && s.focus.length > 0 && <>
+      {!tri && s.mode === 'explore' && L.h && !hidden && s.focus.length > 0 && <>
         <Ink points={g.PZ} color={k.ink} width={1.6} opacity={0} ids={['PZ']} order={10} />
         <Ink points={g.PX} color={k.ha} width={1.6} opacity={0} ids={['PX']} order={10} />
         <Ink points={g.ZX} color={k.hor} width={1.6} opacity={0} ids={['ZX']} order={10} />
@@ -317,10 +346,11 @@ function SkyWorld({ host, hover }: Cast) {
         {g.angX && <Ink points={g.angX.line} color={k.x} width={1.6} opacity={0} ids={['angX']} order={10} />}
       </>}
 
-      <Drops points={useMemo(() => [g.X, fixed.ew[0]], [g.X, fixed.ew])} color={k.ink} />
+      {m && <MountLines k={k} show={L} g={m} m={mv} Fill={Fill} disk={disk} />}
+      <Drops points={useMemo(() => (L.object ? [g.X, fixed.ew[0]] : [fixed.ew[0]]), [g.X, fixed.ew, L.object])} color={k.ink} />
       <Dots dots={dots} order={11} />
-      <Dots dots={star} order={12} />
-      <LabelPortal labels={labels} host={host} keep={useMemo(() => [g.X, [0, 0, 1], fixed.P, scale(fixed.P, -1)] as Vec3[], [g.X, fixed.P])} lines={lines} />
+      {L.object && <Dots dots={star} order={12} />}
+      <LabelPortal labels={labels} host={host} keep={[...(L.object ? [g.X] : []), [0, 0, 1], ...(L.poles || L.tri ? [fixed.P] : []), ...(m ? [m.b.Z] : [])] as Vec3[]} lines={lines} />
     </>
   );
 }
@@ -333,7 +363,7 @@ function hadecOffset(v: Vec3, P: Vec3, d: number): Vec3 {
 /** A person at the centre, for scale and for "you are here". */
 function Observer({ color }: { color: string }) {
   const ref = useRef<THREE.Group>(null!);
-  useFrame(({ camera }) => { ref.current.visible = camera.position.length() > 1.2 && fold.flat < 0.5; ref.current.scale.setScalar(Math.max(0.01, 1 - 2 * fold.flat)); });
+  useFrame(({ camera }) => { ref.current.visible = camera.position.length() > 1.2 && (fold.flat < 0.5 || fold.geo > 0.5); ref.current.scale.setScalar((1 + 1.6 * fold.geo) * Math.max(0.01, 1 - 2 * fold.flat * (1 - fold.geo))); });
   return (
     <group ref={ref}>
       <mesh position={[0, 0, 0.03]} rotation={[Math.PI / 2, 0, 0]} renderOrder={6}>

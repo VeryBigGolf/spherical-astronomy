@@ -121,11 +121,11 @@ export const fromConvention = toConvention;
 
 /* ---------- the textbook formulas (they must agree with the vectors; see the tests) ---------- */
 
-/** Cosine rule for the side ZX: sin h = sin φ sin δ + cos φ cos δ cos H */
+/** Cosine rule for the side ZX: sin h = sin ϕ sin δ + cos ϕ cos δ cos H */
 export const altitudeCosine = (H: number, dec: number, phi: number) =>
   asind(sind(phi) * sind(dec) + cosd(phi) * cosd(dec) * cosd(H));
 
-/** Cosine rule for the angle at Z, then the quadrant from the sign of sin H. null when cos φ cos h = 0. */
+/** Cosine rule for the angle at Z, then the quadrant from the sign of sin H. null when cos ϕ cos h = 0. */
 export function azimuthCosine(H: number, dec: number, phi: number): number | null {
   const h = equToHor(H, dec, phi).h;
   const den = cosd(phi) * cosd(h);
@@ -134,7 +134,7 @@ export function azimuthCosine(H: number, dec: number, phi: number): number | nul
   return norm360(sind(H) > 0 ? 360 - a : a);
 }
 
-/** Four-parts formula, atan2 form: tan A = -sin H / (cos φ tan δ - sin φ cos H), times cos δ above and below. */
+/** Four-parts formula, atan2 form: tan A = -sin H / (cos ϕ tan δ - sin ϕ cos H), times cos δ above and below. */
 export function azimuthFourParts(H: number, dec: number, phi: number): number | null {
   const y = -sind(H) * cosd(dec);
   const x = cosd(phi) * sind(dec) - sind(phi) * cosd(dec) * cosd(H);
@@ -154,9 +154,9 @@ export function parallactic(H: number, dec: number, phi: number): number | null 
 export type DiurnalStatus = 'rises-sets' | 'circumpolar' | 'never-rises';
 export interface Diurnal {
   status: DiurnalStatus;
-  /** The path only touches the horizon (|φ ± δ| = 90° exactly). */
+  /** The path only touches the horizon (|ϕ ± δ| = 90° exactly). */
   grazes: boolean;
-  /** -tan φ tan δ; null at the poles of either frame. */
+  /** -tan ϕ tan δ; null at the poles of either frame. */
   cosH0: number | null;
   /** Setting hour angle, 0..180. null when the object does not rise and set. */
   H0: number | null;
@@ -193,7 +193,7 @@ export function primeVerticalCrossing(phi: number, dec: number): { H: number; h:
   return { H: acosd(cH), h: asind(sind(dec) / sind(phi)) };
 }
 
-/** Greatest elongation: the vertical circle touches the diurnal path, so q = 90°. Needs |δ| > |φ|. */
+/** Greatest elongation: the vertical circle touches the diurnal path, so q = 90°. Needs |δ| > |ϕ|. */
 export function greatestElongation(phi: number, dec: number): { H: number } | null {
   if (Math.abs(sind(dec)) < SINGULAR || Math.abs(cosd(phi)) < SINGULAR || Math.abs(cosd(dec)) < SINGULAR) return null;
   const cH = tand(phi) / tand(dec);
@@ -204,7 +204,7 @@ export function greatestElongation(phi: number, dec: number): { H: number } | nu
 
 export interface Triangle {
   pole: PoleChoice;
-  /** Sides in degrees: PZ = 90 ∓ φ, PX = 90 ∓ δ, ZX = 90 - h. */
+  /** Sides in degrees: PZ = 90 ∓ ϕ, PX = 90 ∓ δ, ZX = 90 - h. */
   PZ: number; PX: number; ZX: number;
   /** Interior angles. P = H or 360 - H. Z and X are null when undefined. */
   P: number; Z: number | null; X: number | null;

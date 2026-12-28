@@ -94,7 +94,7 @@ function overhead({ phi }: FigInput): Figure {
   );
   f.curves[1].heads = [head(on(0), 34, 4)];
   f.labels.push(
-    { id: 'dPZ', at: [mer((270 - phi) / 2, DIM)], tex: '90^\\circ-\\varphi', centre: true, along: [mer((270 - phi) / 2 + 4), mer((270 - phi) / 2 - 4)] },
+    { id: 'dPZ', at: [mer((270 - phi) / 2, DIM)], tex: '90^\\circ-\\phi', centre: true, along: [mer((270 - phi) / 2 + 4), mer((270 - phi) / 2 - 4)] },
     { id: 'dPX', at: [pc(62), pc(55), pc(70)], tex: '90^\\circ-\\delta', frame: 'ha', toward: 95 },
     { id: 'limit', at: [100, 112, 90, 124].map(on(EPS)), tex: '\\delta=23^\\circ 26^\\prime\\,\\mathrm{N}', frame: 'x', toward: 170 },
   );
@@ -107,17 +107,17 @@ function overhead({ phi }: FigInput): Figure {
     caption: `The Sun passes through the zenith when its declination equals the latitude, here ${lat}.`,
     note: can ? `The dashed path runs through Z. It lies between the equator and the Sun’s most northerly path, so the Sun does reach it: ${when}.` : `The dashed path would need δ = ${phi.toFixed(1)}°. The Sun never goes north of 23° 26′, so at this latitude it is never overhead.`,
     facts: [
-      { tex: `PZ = 90^\\circ-\\varphi`, value: deg(90 - phi, 1), ids: ['PZ'] }, { tex: `${SYM.dec}=\\varphi`, value: deg(phi, 1), ids: ['dec', 'path'], frame: 'ha' },
+      { tex: `PZ = 90^\\circ-\\phi`, value: deg(90 - phi, 1), ids: ['PZ'] }, { tex: `${SYM.dec}=\\phi`, value: deg(phi, 1), ids: ['dec', 'path'], frame: 'ha' },
       { tex: `${SYM.dec}_{\\max}`, value: deg(EPS, 2), ids: ['limit'], frame: 'x' }, ...(lon === null ? [] : [{ tex: SYM.lon, value: `${deg(lon, 1)}, ${deg(180 - lon, 1)}`, ids: ['path'], frame: 'x' as const }]),
     ],
     sections: [
       { id: 'why', title: 'Why the declination must equal the latitude', arcs: ['PZ', 'dec', 'path'], tex: `${SYM.dec} = ${SYM.phi}`, steps: [
-        { say: 'On the meridian the Sun is 90° − δ from the pole. The zenith is 90° − φ from the pole.', tex: line(`P\\text{ to Sun} &= 90^\\circ-${SYM.dec}`, `PZ &= 90^\\circ-${SYM.phi}=${dt(90 - phi)}`) },
+        { say: 'On the meridian the Sun is 90° − δ from the pole. The zenith is 90° − ϕ from the pole.', tex: line(`P\\text{ to Sun} &= 90^\\circ-${SYM.dec}`, `PZ &= 90^\\circ-${SYM.phi}=${dt(90 - phi)}`) },
         { say: 'The Sun is at Z when the two are equal.', tex: `90^\\circ-${SYM.dec}=90^\\circ-${SYM.phi}\\ \\Rightarrow\\ ${SYM.dec}=${SYM.phi}=${dt(phi)}` },
-      ], note: 'So the Sun can be overhead only between the tropics, where |φ| is not more than 23° 26′.' },
+      ], note: 'So the Sun can be overhead only between the tropics, where |ϕ| is not more than 23° 26′.' },
       { id: 'when', title: 'On which days', arcs: ['limit', 'path'], tex: `\\sin ${SYM.lon}=\\frac{\\sin ${SYM.phi}}{\\sin ${SYM.eps}}`, steps: lon === null
         ? [{ say: 'The ratio is greater than 1, so no day of the year works.', tex: `\\frac{\\sin ${dt(phi)}}{\\sin ${dt(EPS, 2)}}=${nt(sind(phi) / sind(EPS))}>1` }]
-        : [{ say: 'The Sun is on the ecliptic, so sin δ = sin ε sin λ. Put δ = φ.', tex: `\\sin ${SYM.lon}=\\frac{\\sin ${dt(phi)}}{\\sin ${dt(EPS, 2)}}=${nt(sind(phi) / sind(EPS))}` }, { say: `Two longitudes fit: ${when}.`, tex: `${SYM.lon}=${dt(lon)}\\ \\text{ or }\\ ${dt(180 - lon)}` }] },
+        : [{ say: 'The Sun is on the ecliptic, so sin δ = sin ε sin λ. Put δ = ϕ.', tex: `\\sin ${SYM.lon}=\\frac{\\sin ${dt(phi)}}{\\sin ${dt(EPS, 2)}}=${nt(sind(phi) / sind(EPS))}` }, { say: `Two longitudes fit: ${when}.`, tex: `${SYM.lon}=${dt(lon)}\\ \\text{ or }\\ ${dt(180 - lon)}` }] },
     ],
   };
 }
@@ -140,7 +140,7 @@ function midnight({ phi }: FigInput): Figure {
   f.labels = f.labels.map((l) => (l.id === 'nHor' ? { ...l, toward: -80 } : l));
   f.labels.push(
     rim('A', A), rim('B', B), rim('C', C), rim('D', D), { ...rim('L', L), frame: 'ha' }, { ...rim('M', Mv), frame: 'ha' }, rim('H', h),
-    { id: 'dPZ', at: [mer((270 - phi) / 2, DIM)], tex: '90^\\circ-\\varphi', toward: 100 },
+    { id: 'dPZ', at: [mer((270 - phi) / 2, DIM)], tex: '90^\\circ-\\phi', toward: 100 },
     { id: 'decN', at: [mer(M + EPS / 2 + 3, DIM)], tex: small ? '\\delta\\,\\mathrm{N}' : '\\delta=23^\\circ 26^\\prime\\,\\mathrm{N}', frame: 'x', toward: 20 }, { id: 'decS', at: [mer(M - EPS / 2 - 3, DIM)], tex: small ? '\\delta\\,\\mathrm{S}' : '\\delta=23^\\circ 26^\\prime\\,\\mathrm{S}', frame: 'x', toward: -10 },
   );
   if (dc > 5) f.labels.push({ id: 'critN', at: [at(dc * 0.55)], tex: '\\delta_c\\,\\mathrm{N}', frame: 'ha', toward: 0 }, { id: 'critS', at: [at(-dc * 0.55)], tex: '\\delta_c\\,\\mathrm{S}', frame: 'ha', toward: 180 });
@@ -152,15 +152,15 @@ function midnight({ phi }: FigInput): Figure {
     caption: `The daily paths of the Sun at latitude ${phi.toFixed(1)}° N, between its declination limits AB and CD.`,
     note: r ? `Path AB stays above the horizon and CD stays below it. The dashed paths just touch the horizon, at N and at S.` : `Here δc is more than 23° 26′, out of the Sun’s reach: it rises and sets on every day of the year.`,
     facts: [
-      { tex: `${SYM.dec}_c = 90^\\circ-\\varphi`, value: deg(dc, 1), ids: ['critN', 'critS', 'dc'], frame: 'ha' }, { tex: `${SYM.dec}_{\\max}`, value: deg(EPS, 2), ids: ['north', 'south'], frame: 'x' },
+      { tex: `${SYM.dec}_c = 90^\\circ-\\phi`, value: deg(dc, 1), ids: ['critN', 'critS', 'dc'], frame: 'ha' }, { tex: `${SYM.dec}_{\\max}`, value: deg(EPS, 2), ids: ['north', 'south'], frame: 'x' },
       ...(r ? [{ name: 'Midnight Sun', value: `${span(r.on, r.off)} days`, ids: ['north', 'critN'], frame: 'x' as const }, { name: 'Polar night', value: `${span(r.non, r.noff)} days`, ids: ['south', 'critS'], frame: 'x' as const }] : [{ name: 'Midnight Sun', value: 'never', ids: ['north'], frame: 'x' as const }]),
     ],
     sections: [
       { id: 'crit', title: 'The critical declination', arcs: ['critN', 'critS', 'dc'], tex: `${SYM.dec}_c = 90^\\circ-${SYM.phi}`, steps: [
-        { say: 'At lower transit the Sun is 90° − δ below the pole on the meridian, and the pole is φ above N.', tex: `${SYM.h}_{\\text{lower}} = ${SYM.phi}-(90^\\circ-${SYM.dec})` },
+        { say: 'At lower transit the Sun is 90° − δ below the pole on the meridian, and the pole is ϕ above N.', tex: `${SYM.h}_{\\text{lower}} = ${SYM.phi}-(90^\\circ-${SYM.dec})` },
         { say: 'It just fails to set when that is zero.', tex: `${SYM.dec}_c = 90^\\circ-${dt(phi)} = ${dt(dc)}` },
         { say: 'By symmetry it just fails to rise at the same declination south.', tex: `-${SYM.dec}_c = ${dt(-dc)}` },
-      ], note: 'The angle between equator and horizon at W is also 90° − φ. The Sun reaches δc only when φ is more than 66° 34′.' },
+      ], note: 'The angle between equator and horizon at W is also 90° − ϕ. The Sun reaches δc only when ϕ is more than 66° 34′.' },
       { id: 'days', title: 'How long it lasts', arcs: ['north', 'south'], tex: `\\sin ${SYM.lon}=\\frac{\\sin ${SYM.dec}_c}{\\sin ${SYM.eps}}`, steps: r && lon !== null
         ? [{ tex: `\\sin ${SYM.lon}=\\frac{\\sin ${dt(dc)}}{\\sin ${dt(EPS, 2)}}=${nt(sind(dc) / sind(EPS))}\\ \\Rightarrow\\ ${SYM.lon}=${dt(lon)},\\ ${dt(180 - lon)}` }, { say: `The midnight Sun lasts from about ${date(r.on)} to ${date(r.off)}. The polar night lasts from about ${date(r.non)} to ${date(r.noff)}.`, tex: `${span(r.on, r.off)}\\ \\text{days and}\\ ${span(r.non, r.noff)}\\ \\text{days}` }]
         : [{ say: 'The ratio is greater than 1, so there is no such day.', tex: `\\frac{\\sin ${dt(dc)}}{\\sin ${dt(EPS, 2)}}=${nt(sind(dc) / sind(EPS))}>1` }],
@@ -189,7 +189,7 @@ function twilight({ phi, dec, dip }: FigInput): Figure {
   f.labels.push(
     { id: 'A', at: [A], tex: 'A', frame: 'x', toward: merAngle(A) }, { id: 'B', at: [B], tex: 'B', frame: 'x', toward: merAngle(B) },
     { id: 'C', at: [altazToVec(-dip, 180)], tex: 'C', frame: 'hor', toward: -dip }, { id: 'D', at: [altazToVec(-dip, 0)], tex: 'D', frame: 'hor', toward: 180 + dip },
-    { id: 'dPZ', at: [mer((270 - phi) / 2, DIM)], tex: '90^\\circ-\\varphi', centre: true, along: [mer((270 - phi) / 2 + 4), mer((270 - phi) / 2 - 4)] },
+    { id: 'dPZ', at: [mer((270 - phi) / 2, DIM)], tex: '90^\\circ-\\phi', centre: true, along: [mer((270 - phi) / 2 + 4), mer((270 - phi) / 2 - 4)] },
     { id: 'dip', at: [mer(-dip / 2, DIM)], tex: `${dip}^\\circ`, frame: 'hor', toward: -dip / 2 },
     { id: 'HA', at: [equ(58)], tex: '\\mathrm{HA}', frame: 'ha', toward: -45 }, { id: 'RA', at: [equ(76)], tex: '\\mathrm{RA}', frame: 'ha', toward: -45 },
   );
@@ -234,7 +234,7 @@ function twilight({ phi, dec, dip }: FigInput): Figure {
     sections: [st(0, 1, c1, H1), st(-dip, 2, c2, H2), {
       id: 'len', title: 'The length of twilight', arcs: ['H1', 'H2', 'path'], tex: `t=\\frac{${SYM.H}_2-${SYM.H}_1}{15^\\circ}\\ \\text{h}`,
       steps: len === null ? [{ say: state, tex: H1 === null ? `\\cos ${SYM.H}_1=${nt(c1)}` : `|${SYM.phi}+${SYM.dec}_\\odot|-90^\\circ=${dt(low)}` }] : [{ say: 'The Sun’s hour angle grows by 15° an hour.', tex: `t=\\frac{${dt(H2!, 2)}-${dt(H1!, 2)}}{15^\\circ}=${(len / 15).toFixed(2)}\\ \\text{h}=${hm(len).replace(/ /g, '\\ ').replace(/([a-z]+)/g, '\\text{$1}')}` }],
-      note: `When B meets D the two twilights join. That happens for δ = ${90 - dip}° − φ, here ${deg(90 - dip - phi, 1)}. Geometric horizon: no refraction, and the centre of the disc.`,
+      note: `When B meets D the two twilights join. That happens for δ = ${90 - dip}° − ϕ, here ${deg(90 - dip - phi, 1)}. Geometric horizon: no refraction, and the centre of the disc.`,
     }],
   };
 }
@@ -260,7 +260,7 @@ function refraction({ phi, dec }: FigInput): Figure {
   if (!set) f.curves.push({ pts: sweep(dAng, bAng, (a) => mer(a)), weight: 'bold', frame: 'hor', ids: ['DB'] }, { pts: sweep(cAng, upA, (a) => mer(a)), weight: 'bold', frame: 'hor', ids: ['CA'] });
   const rim = (id: string, a: number): FigLabel => ({ id, at: [mer(a)], tex: id, frame: 'x', toward: a });
   f.labels.push(
-    { id: 'dPZ', at: [mer((270 - phi) / 2, DIM)], tex: '90^\\circ-\\varphi', toward: (270 - phi) / 2 },
+    { id: 'dPZ', at: [mer((270 - phi) / 2, DIM)], tex: '90^\\circ-\\phi', toward: (270 - phi) / 2 },
     rim('C', cAng), rim('D', dAng),
     ...(set ? [] : [rim('A', upA), rim('B', bAng), { id: 'obs', at: [lift(60)], text: 'Observed path of star', frame: 'x' as const, toward: 110 }]),
   );
@@ -270,7 +270,7 @@ function refraction({ phi, dec }: FigInput): Figure {
   return {
     ...f,
     caption: `A circumpolar star at latitude ${phi.toFixed(1)}° N: its true path is CD, and AB is the path seen.`,
-    note: set ? 'This star comes too close to the horizon at lower transit for the tangent law. Raise δ or φ.' : `Refraction lifts the star toward Z, and more so when it is low. It is drawn about ${Math.round(k / K_REAL / 10) * 10} times too large, or it could not be seen here.${south ? '' : ' Upper transit is north of the zenith, so the two paths cross.'}`,
+    note: set ? 'This star comes too close to the horizon at lower transit for the tangent law. Raise δ or ϕ.' : `Refraction lifts the star toward Z, and more so when it is low. It is drawn about ${Math.round(k / K_REAL / 10) * 10} times too large, or it could not be seen here.${south ? '' : ' Upper transit is north of the zenith, so the two paths cross.'}`,
     facts: set ? [{ tex: 'PC = PD = 90^\\circ-\\delta', value: deg(90 - dec, 1), ids: ['true'], frame: 'x' }] : [
       { tex: 'PC = PD = 90^\\circ-\\delta', value: deg(90 - dec, 1), ids: ['true'], frame: 'x' }, { tex: '\\zeta_A', value: deg(rA, 2), ids: ['CA'], frame: 'hor' }, { tex: '\\zeta_B', value: deg(rB, 2), ids: ['DB'], frame: 'hor' },
       { tex: 'CA', value: sec(rA), ids: ['CA'], frame: 'hor' }, { tex: 'DB', value: sec(rB), ids: ['DB'], frame: 'hor' },
@@ -282,7 +282,7 @@ function refraction({ phi, dec }: FigInput): Figure {
       { id: 'solve', title: 'Finding k from the two transits', arcs: ['PZ', 'true', 'CA', 'DB'], tex: `PC = PD`, steps: [
         { say: `C is ${south ? 'beyond the zenith from' : 'on the same side of the zenith as'} the pole, and D is below the pole.`, tex: line(`PC &= (90^\\circ-${SYM.phi}) ${south ? '+' : '-'} (\\zeta_A + k\\tan\\zeta_A)`, `PD &= (\\zeta_B + k\\tan\\zeta_B) - (90^\\circ-${SYM.phi})`) },
         { say: 'Set them equal.', tex: `k(\\tan\\zeta_B ${south ? '-' : '+'} \\tan\\zeta_A) = 2(90^\\circ-${SYM.phi}) ${south ? '+' : '-'} \\zeta_A - \\zeta_B` },
-      ], note: 'If φ is not known well enough, a second circumpolar star gives a second equation, and the pair gives both φ and k.' },
+      ], note: 'If ϕ is not known well enough, a second circumpolar star gives a second equation, and the pair gives both ϕ and k.' },
     ],
   };
 }
