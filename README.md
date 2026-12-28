@@ -1,6 +1,6 @@
 # PZX sphere
 
-Interactive 3D spherical astronomy students. React, TypeScript, Three.js (React Three Fiber), Tailwind CSS, KaTeX.
+Interactive 3D spherical astronomy for students. React, TypeScript, Three.js (React Three Fiber), Tailwind CSS, KaTeX.
 
     npm install
     npm run dev      # local server
