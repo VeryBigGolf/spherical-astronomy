@@ -11,6 +11,7 @@ import { type FigId, type FigInput, infoOf } from './astro/figures';
 import { baseOf, type Hint, type Posture, read, solve } from './astro/mount';
 import { altazToVec, horToEqu, vecToAltaz } from './astro/sphere';
 import { type TopicId, topicOf, TOPICS } from './topics';
+import type { Turn } from './turn';
 import { type FormulaId, formulaOf } from './formulas';
 
 export type LayerId = 'horizontal' | 'hourAngle' | 'celestial' | 'ecliptic' | 'gridHor' | 'gridEqu' | 'trail' | 'labels' | 'stars' | 'mount';
@@ -43,6 +44,8 @@ export interface State {
   word: string | null;
   /** Degrees in the lesson on circles: how far the cut is from the centre, how far apart two places are, how far two circles open. */
   ball: { cut: number; gap: number; open: number };
+  /** The lesson on turned axes: longitude and latitude of the star, and the turn. */
+  turn: Turn;
   /** How far the Sun is below the horizon when twilight ends: 6, 12 or 18. */
   dip: 6 | 12 | 18;
   look: 'light' | 'dark';
@@ -59,6 +62,7 @@ const H_OF = (s: Pick<State, 'lst' | 'ra'>) => hourAngle(s.lst, s.ra);
 const ALL: Record<LayerId, boolean> = { horizontal: true, hourAngle: true, celestial: false, ecliptic: false, gridHor: false, gridEqu: false, trail: true, labels: true, stars: true, mount: false };
 const FIRST = NAMED.find((s) => s.name === 'Arcturus')!;
 
+const TURN: Turn = { psi: 50, theta: 42, chi: 28 };
 const MOUNT: Posture = { tilt: 25, toward: 200, twist: 0 };
 /** An example with a hidden lean of 18° towards 145°, and a dial turned by 30°. Whole tenths, as read by eye. */
 const HINTS = ([{ h: 40, A: 0 }, { h: 55, A: 250 }] as const).map((sky): Hint => { const d = read(altazToVec(sky.h, sky.A), baseOf({ tilt: 18, toward: 145, twist: 30 })); return { sky: { ...sky }, dial: { h: Math.round(d.h * 10) / 10, A: Math.round(d.A * 10) / 10 } }; }) as [Hint, Hint];
@@ -68,7 +72,7 @@ export const useStore = create<State>(() => ({
   object: 'star', starId: FIRST.id, drive: 'H',
   az: 'N', pole: 'NCP', hours: true,
   layers: ALL, triangle: true, playing: false, speed: 15,
-  view: { id: 'overview', n: 0 }, moved: false, around: 0, focus: [], mode: 'home', topic: 'horizon', step: 0, formula: null, word: null, ball: { cut: 35, gap: 100, open: 35 }, dip: 18, look: 'light', mount: MOUNT, hints: HINTS, fig: infoOf('twilight').start, controls: true, math: false, preset: null, quiz: null,
+  view: { id: 'overview', n: 0 }, moved: false, around: 0, focus: [], mode: 'home', topic: 'horizon', step: 0, formula: null, word: null, ball: { cut: 35, gap: 100, open: 35 }, turn: TURN, dip: 18, look: 'light', mount: MOUNT, hints: HINTS, fig: infoOf('twilight').start, controls: true, math: false, preset: null, quiz: null,
 }));
 const { setState: set, getState: get } = useStore;
 
@@ -93,6 +97,7 @@ export const act = {
     return x && (s.mode === 'explore' || s.mode === 'learn') ? { object: 'star', starId: id, ra: x.ra, dec: x.dec, preset: null } : {};
   }),
   ball: (x: Partial<State['ball']>) => set((s) => ({ ball: { ...s.ball, ...x } })),
+  axes: (x: Partial<Turn>) => set((s) => ({ turn: { ...s.turn, ...x } })),
   dip: (dip: State['dip']) => set({ dip }),
   word: (word: string | null) => set({ word }),
   formula: (id: FormulaId | null) => { if (get().mode === 'quiz') quiz.stop(); set({ mode: 'formulas', formula: id, playing: false, focus: [], word: null }); },
@@ -127,7 +132,7 @@ export const act = {
     set((s) => ({ mode: 'learn', topic, step: Math.max(0, Math.min(topicOf(topic).steps.length - 1, step)), playing: false, focus: [], preset: null, word: null, ...(fresh ? { math: false, moved: false, ...startOf(topic, s) } : {}) }));
     if (topic === 'ecliptic' && get().step < 3 && get().object === 'sun') set(startOf('ecliptic', get()));
     const put = topicOf(topic).steps[get().step].set;
-    if (put) { if (put.phi !== undefined) set({ phi: put.phi }); if (put.sunLon !== undefined) act.sun(put.sunLon); }
+    if (put) { if (put.phi !== undefined) set({ phi: put.phi }); if (put.sunLon !== undefined) act.sun(put.sunLon); if (put.dec !== undefined) act.dec(put.dec); if (put.H !== undefined) act.H(put.H); }
     if (fresh) set((s) => ({ view: { id: 'overview', n: s.view.n + 1 } }));
   },
   figure: (id: FigId) => set((s) => ({ mode: 'figures', playing: false, focus: [], ...(s.fig.id === id && s.mode === 'figures' ? {} : { fig: s.fig.id === id ? s.fig : infoOf(id).start }), moved: false, view: { id: 'side', n: s.view.n + 1 } })),
@@ -156,6 +161,8 @@ function startOf(topic: TopicId, s: State): Partial<State> {
   const phi = Math.abs(s.phi) < 20 || Math.abs(s.phi) > 60 ? 40 : s.phi;
   if (topic === 'sun') { const e = eclToEqu(s.sunLon, 0); return { phi, object: 'sun', starId: null, ra: e.ra, dec: e.dec, lst: norm360(e.ra + 45) }; }
   if (topic === 'earth' || topic === 'circles') return { phi };
+  /* the same place as in the general drawing, so that only the names change */
+  if (topic === 'axes') return { phi: Math.abs(phi), object: 'free', starId: null, ra: TURN.psi, dec: TURN.theta, lst: TURN.psi + 45, turn: TURN };
   if (topic === 'ecliptic') return { object: 'free', starId: null, ra: 65, dec: 45 };
   if (topic === 'twilight') { const lat = Math.abs(phi) > 50 ? 40 : phi, e = eclToEqu(s.sunLon, 0); return { phi: lat, object: 'sun', starId: null, ra: e.ra, dec: e.dec, lst: norm360(e.ra + (diurnal(lat, e.dec).H0 ?? 90) + 8), dip: 18 }; }
   if (topic === 'time' || topic === 'systems') { const x = NAMED.find((n) => n.name === (topic === 'time' ? 'Aldebaran' : 'Pollux'))!; return { phi: Math.abs(phi), object: 'star', starId: x.id, ra: x.ra, dec: x.dec, lst: norm360(x.ra + 50) }; }

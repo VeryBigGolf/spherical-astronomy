@@ -10,6 +10,7 @@ import { facePage, fold, pressed, stepFold, usePage } from './fold';
 import { reducedMotion } from './theme';
 import { showOf } from '../topics';
 import { bare } from '../lessons';
+import { seenFrom } from '../turn';
 
 interface Pose { az: number; alt: number; zoom: number; fov: number; inside: number }
 const FOV = 24, WIDE = 82;
@@ -23,12 +24,12 @@ export const fromSpace = (s: State) => s.mode === 'learn' && s.topic === 'earth'
 /** The latitude being drawn: the figure's own while one is open. */
 export const phiOf = (s: State) => (s.mode === 'figures' ? s.fig.phi : bare(s) ? 90 : s.phi);
 
-/** The triangle of the two poles lies near the top, so it is seen from higher up. */
-const steep = (s: State) => s.topic === 'ecliptic' && s.step === 2;
+/** A ball without a sky is seen from the corner that suits the step. A triangle near the pole needs a higher one. */
+const corner = (s: State) => (s.topic === 'axes' ? seenFrom(s.step) : s.topic === 'ecliptic' ? (s.step === 2 ? { az: 85, alt: 50 } : { az: 55, alt: 24 }) : { az: 285, alt: 24 });
 export function poseFor(s: State): Pose {
   if (fromSpace(s)) return { az: s.view.id === 'side' ? 270 : 284, alt: s.view.id === 'side' ? 0 : s.view.id === 'top' || s.view.id === 'pole' ? 89.9 : 14, zoom: 1, fov: FOV, inside: 0 };
   if (s.mode === 'figures' && s.view.id === 'overview') return { az: 285, alt: 24, zoom: 1, fov: FOV, inside: 0 };
-  if (bare(s) && (s.view.id === 'overview' || s.view.id === 'side')) return { az: s.topic === 'ecliptic' ? (steep(s) ? 85 : 55) : 285, alt: s.view.id === 'side' ? 0 : steep(s) ? 50 : 24, zoom: 1, fov: FOV, inside: 0 };
+  if (bare(s) && (s.view.id === 'overview' || s.view.id === 'side')) return { ...corner(s), ...(s.view.id === 'side' ? { alt: 0 } : {}), zoom: 1, fov: FOV, inside: 0 };
   if (s.mode === 'learn' && s.topic === 'twilight' && s.view.id === 'overview') return { az: 288, alt: 12, zoom: 1, fov: FOV, inside: 0 };
   const H = hourAngle(s.lst, s.ra), x = vecToAltaz(hadecToVec(H, s.dec, s.phi));
   const east = H > 180, tip = s.phi < 0 ? -15 : 15;
@@ -61,7 +62,7 @@ export function Rig({ onHover }: { onHover: (id: number | null) => void }) {
   const pose = useRef<Pose>(poseFor(useStore.getState()));
   const move = useRef<{ from: Pose; to: Pose; t: number } | null>(null);
   const view = useStore((s) => s.view);
-  const first = useRef(true), high = useStore((s) => s.mode === 'learn' && steep(s));
+  const first = useRef(true), from = useStore((s) => { if (!bare(s)) return ''; const c = corner(s); return `${c.az} ${c.alt}`; });
   /** The page has its own enlargement. */
   const sheet = useRef({ zoom: 1 });
   useEffect(() => usePage.subscribe(() => invalidate()), [invalidate]);
@@ -73,7 +74,7 @@ export function Rig({ onHover }: { onHover: (id: number | null) => void }) {
     if (first.current || reducedMotion()) { pose.current = to; first.current = false; }
     else move.current = { from: { ...pose.current }, to, t: 0 };
     invalidate();
-  }, [view, high, invalidate]);
+  }, [view, from, invalidate]);
   const around = useStore((s) => s.around);
   useEffect(() => {
     if (!around) return;

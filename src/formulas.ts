@@ -9,6 +9,7 @@ import { acosd, add, altazToVec, cosd, cross, dot, equatorialBasis, equToEcl, eq
 import { angleAt, ecliptic, equatorEcliptic, star, twilight } from './lessons';
 import { arc, sweep } from './scene/curves';
 import type { TopicId } from './topics';
+import { bothFrames, legs, measure, pieces, polarPoint, seenFrom, type Turn, turned, turning } from './turn';
 
 export type FormulaId = 'pole' | 'lst' | 'culmination' | 'limits' | 'small' | 'cosine' | 'sine' | 'four' | 'axes' | 'five' | 'angles' | 'right' | 'area'
   | 'altitude' | 'azimuth' | 'parallactic' | 'rise' | 'twilight' | 'ecliptic' | 'sun' | 'galactic' | 'separation' | 'other';
@@ -51,6 +52,8 @@ const hang = (v: Values): P3 => ({ A: TOP, B: altazToVec(90 - v.c, 275 + v.A / 2
 const stand = (v: Values): P3 & { t: Vec3 } => { const A = altazToVec(0, 275 + v.c / 2), t = unit(add(altazToVec(0, 275 - v.c / 2), scale(A, -cosd(v.c)))); return { A, t, B: altazToVec(0, 275 - v.c / 2), C: add(scale(A, cosd(v.b)), scale(add(scale(t, cosd(v.A)), scale(TOP, sind(v.A))), sind(v.b))) }; };
 const parts = ({ A, B, C }: P3) => ({ a: separation(B, C), b: separation(A, C), c: separation(A, B), A: angleAt(A, B, C), B: angleAt(B, A, C), C: angleAt(C, A, B) });
 const at = (v: Vec3, tex: string, from?: Vec3, hue?: Hue) => ({ at: v, tex, from, c: hue, strong: true, rank: 0 });
+/** The three sliders of the turned axes. */
+const turnIn = (v: Values): Turn => ({ psi: v.psi, theta: v.theta, chi: v.chi });
 const D = (x: Partial<Drawing>): Drawing => ({ ...blank(), ...x });
 const abc = (t: P3, letters = true, values = true): Drawing => merge(triangle([t.A, t.B, t.C], ['ha', 'x', 'hor'], values ? ['c', 'a', 'b'] : undefined), letters && D({ names: [at(t.A, 'A', centreOf(t.A, t.B, t.C)), at(t.B, 'B', centreOf(t.A, t.B, t.C)), at(t.C, 'C', centreOf(t.A, t.B, t.C))], points: [t.A, t.B, t.C].map((x) => ({ at: x, size: 3.6 })) }));
 const spokes = (...v: Vec3[]): Drawing => D({ lines: v.map((x) => ({ p: [O, x], w: 1.3, in: true })), points: [{ at: O, size: 3 }], names: [{ at: O, tex: 'O', rank: 1, from: centreOf(...v) }] });
@@ -73,15 +76,6 @@ const theStar = (x: Vec3, tex = 'X'): Drawing => D({ points: [{ at: x, c: 'x', s
 const pzx = (v: Values, names = true): Drawing => { const X = hadecToVec(v.H, v.dec, v.phi), P = poleOf(v.phi); return merge(ground(), triangle([P, TOP, X], ['ink', 'hor', 'ha'], names ? ['90^\\circ-\\phi', '90^\\circ-h', '90^\\circ-\\delta'] : undefined), polar(v.phi), theStar(X)); };
 const angP = (v: Values) => corner(poleOf(v.phi), TOP, hadecToVec(v.H, v.dec, v.phi), 11, 'ha', 'H', 1.6), angZ = (v: Values) => corner(TOP, poleOf(v.phi), hadecToVec(v.H, v.dec, v.phi), 11, 'hor', '360^\\circ-A', 2.4), angX = (v: Values) => corner(hadecToVec(v.H, v.dec, v.phi), poleOf(v.phi), TOP, 11, 'x', 'q');
 const SKY: View = { az: 292, alt: 38 }, RIM: View = { az: 270, alt: 4 }, OPEN: View = { az: 280, alt: 20 }, FACE: View = { az: 275, alt: 50 };
-
-/** The axes of the change of axes: x towards the reader, z up. */
-const E1 = altazToVec(0, 245), E2 = cross(TOP, E1);
-const polarPoint = (psi: number, theta: number): Vec3 => add(scale(add(scale(E1, cosd(psi)), scale(E2, sind(psi))), cosd(theta)), scale(TOP, sind(theta)));
-const turned = (chi: number) => ({ y: add(scale(E2, cosd(chi)), scale(TOP, sind(chi))), z: add(scale(E2, -sind(chi)), scale(TOP, cosd(chi))) });
-const axis = (d: Vec3, tex: string, hue: Hue): Drawing => D({ lines: [{ p: [O, scale(d, 1.22)], c: hue, w: 1.6, in: true, arrow: true }], names: [{ at: scale(d, 1.3), tex, c: hue, rank: 0, centre: true }] });
-const oldAxes = () => merge(axis(E1, 'x', 'ink'), axis(E2, 'y', 'ha'), axis(TOP, 'z', 'ha'), D({ lines: [{ p: ringAt(TOP), c: 'ha', w: 1.6 }] }));
-const newAxes = (chi: number) => { const t = turned(chi); return merge(axis(t.y, "y'", 'ecl'), axis(t.z, "z'", 'ecl'), D({ lines: [{ p: ringAt(t.z), c: 'ecl', w: 1.6 }] })); };
-const newAngles = (v: Values) => { const X = polarPoint(v.psi, v.theta), t = turned(v.chi), y = dot(X, t.y), z = dot(X, t.z), x = dot(X, E1); return { X, x, y, z, psi: (Math.atan2(y, x) * 180) / Math.PI, theta: 90 - acosd(z) }; };
 
 const RULE = { cosine: `\\cos ${a}=\\cos ${b}\\cos ${c}+\\sin ${b}\\sin ${c}\\cos A` };
 
@@ -194,19 +188,20 @@ export const FORMULAS: Formula[] = [
     note: 'In words: cos (inner side) cos (inner angle) = sin (inner side) cot (other side) − sin (inner angle) cot (other angle).',
   },
   {
-    id: 'axes', part: 'triangle', name: 'Turning the axes', short: '', tex: [lines(`\\cos\\psi'\\cos\\theta'&=\\cos\\psi\\cos\\theta`, `\\sin\\psi'\\cos\\theta'&=\\sin\\psi\\cos\\theta\\cos\\chi+\\sin\\theta\\sin\\chi`, `\\sin\\theta'&=-\\sin\\psi\\cos\\theta\\sin\\chi+\\sin\\theta\\cos\\chi`)], see: ['systems', 6],
+    id: 'axes', part: 'triangle', name: 'Turning the axes', short: '', tex: [lines(`\\cos\\psi'\\cos\\theta'&=\\cos\\psi\\cos\\theta`, `\\sin\\psi'\\cos\\theta'&=\\sin\\psi\\cos\\theta\\cos\\chi+\\sin\\theta\\sin\\chi`, `\\sin\\theta'&=-\\sin\\psi\\cos\\theta\\sin\\chi+\\sin\\theta\\cos\\chi`)], see: ['axes', 1],
     use: 'To go from any system in the sky to any other. All three equations together also give the right quadrant.', from: 'x, y and z of one point, before and after a turn.',
-    vars: [V('psi', '\\psi', 'Longitude', 20, 80, 50), V('theta', '\\theta', 'Latitude', 15, 65, 42), V('chi', '\\chi', 'Turn', 10, 50, 28, 'x')], view: { az: 275, alt: 20 }, reach: 1.42,
+    vars: [V('psi', '\\psi', 'Longitude', 20, 80, 50), V('theta', '\\theta', 'Latitude', 15, 65, 42), V('chi', '\\chi', 'Turn', 10, 50, 28, 'x')], view: { az: 228, alt: 20 }, reach: 1.3,
     proof: [
-      { say: 'A point X on a ball of radius 1 has a longitude ψ and a latitude θ. Go down from X to the flat plane, then along the two axes. That gives x, y and z.', tex: lines('x&=\\cos\\psi\\cos\\theta', 'y&=\\sin\\psi\\cos\\theta', 'z&=\\sin\\theta'), draw: (v) => { const X = polarPoint(v.psi, v.theta), F = polarPoint(v.psi, 0), G = scale(F, cosd(v.theta)), x = scale(E1, dot(X, E1)); return merge(oldAxes(), theStar(X), fanAngle(O, E1, F, 0.3, 'cel', '\\psi'), fanAngle(O, F, X, 0.42, 'ha', '\\theta', 1.25), seg(O, X, 'ink', undefined, undefined, 1.3), seg(O, F, 'ink', undefined, undefined, 1), seg(O, x, 'ink', 'x', G, 3), seg(x, G, 'ha', 'y', O, 3), seg(G, X, 'ha', 'z', O, 3)); } },
-      { say: 'Keep the x-axis and turn the other two axes around it by the angle χ. The point X does not move. It only gets a new ψ′ and θ′.', draw: (v) => { const X = newAngles(v).X; return merge(oldAxes(), newAxes(v.chi), theStar(X), fanAngle(O, E2, turned(v.chi).y, 0.5, 'x', '\\chi', 1.25), fanAngle(O, TOP, turned(v.chi).z, 0.5, 'x', '\\chi', 1.25)); } },
-      { say: 'Look straight along the x-axis. Now it is a flat picture. x stays the same, and y and z mix.', tex: lines("x'&=x", "y'&=y\\cos\\chi+z\\sin\\chi", "z'&=-y\\sin\\chi+z\\cos\\chi"), view: { az: 245, alt: 0 }, draw: (v) => { const n = newAngles(v), t = turned(v.chi), X = add(n.X, scale(E1, -n.x)), y = scale(E2, dot(X, E2)), z = scale(TOP, X[2]), y1 = scale(t.y, n.y), z1 = scale(t.z, n.z); return merge(axis(E2, 'y', 'ha'), axis(TOP, 'z', 'ha'), axis(t.y, "y'", 'ecl'), axis(t.z, "z'", 'ecl'), theStar(X), fanAngle(O, E2, t.y, 0.3, 'x', '\\chi'), seg(X, y, 'ha', undefined, undefined, 1.2), seg(X, z, 'ha', undefined, undefined, 1.2), seg(X, y1, 'ecl', undefined, undefined, 1.6), seg(X, z1, 'ecl', undefined, undefined, 1.6), seg(O, y1, 'ecl', undefined, undefined, 3.4), seg(O, z1, 'ecl', undefined, undefined, 3.4)); } },
-      { say: 'The new x′, y′, z′ are made from ψ′ and θ′ in the same way. Write everything with angles and you have the three equations.', tex: lines(`\\cos\\psi'\\cos\\theta'&=\\cos\\psi\\cos\\theta`, `\\sin\\psi'\\cos\\theta'&=\\sin\\psi\\cos\\theta\\cos\\chi+\\sin\\theta\\sin\\chi`, `\\sin\\theta'&=-\\sin\\psi\\cos\\theta\\sin\\chi+\\sin\\theta\\cos\\chi`), draw: (v) => { const n = newAngles(v), z = turned(v.chi).z, F = unit(add(n.X, scale(z, -n.z))); return merge(oldAxes(), newAxes(v.chi), theStar(n.X), fanAngle(O, E1, F, 0.3, 'ecl', "\\psi'"), fanAngle(O, F, n.X, 0.44, 'ecl', "\\theta'", 1.25), seg(O, n.X, 'ink', undefined, undefined, 1.3)); } },
+      { say: 'A point X on a ball of radius 1 has a longitude ψ and a latitude θ. Go down from X to the flat plane, then along the two axes. That gives x, y and z.', tex: lines('x&=\\cos\\psi\\cos\\theta', 'y&=\\sin\\psi\\cos\\theta', 'z&=\\sin\\theta'), draw: (v) => legs(turnIn(v)) },
+      { say: 'Keep the x-axis and turn the other two axes around it by the angle χ. The point X does not move. It only gets a new ψ′ and θ′.', draw: (v) => bothFrames(turnIn(v)) },
+      { say: 'Look straight along the x-axis. Now it is a flat picture, and x stays the same. The steps y and z are the long sides of two right triangles with the angle χ. Two of the short sides lie along y′, one after the other.', tex: lines("x'&=x", "y'&=y\\cos\\chi+z\\sin\\chi"), view: seenFrom(2), draw: (v) => pieces(turnIn(v), 'y') },
+      { say: 'The other two short sides lie along z′. One goes up and the other goes down, so take it away.', tex: "z'=z\\cos\\chi-y\\sin\\chi", view: seenFrom(3), draw: (v) => pieces(turnIn(v), 'z') },
+      { say: 'The new x′, y′, z′ are made from ψ′ and θ′ in the same way. Write everything with angles and you have the three equations.', tex: lines(`\\cos\\psi'\\cos\\theta'&=\\cos\\psi\\cos\\theta`, `\\sin\\psi'\\cos\\theta'&=\\sin\\psi\\cos\\theta\\cos\\chi+\\sin\\theta\\sin\\chi`, `\\sin\\theta'&=-\\sin\\psi\\cos\\theta\\sin\\chi+\\sin\\theta\\cos\\chi`), draw: (v) => turning(4, { turn: turnIn(v), ra: 0, dec: 0, lst: 0, phi: 0 }, false) },
       { say: 'Now join the two poles and X. It is a spherical triangle with A at z, B at z′ and C at X. The side between the poles is χ. Read off the other parts.', tex: lines(`\\psi&=A-${R90}&\\theta&=${R90}-${b}`, `\\psi'&=${R90}-B&\\theta'&=${R90}-${a}`, `\\chi&=${c}`), view: { az: 270, alt: 64 }, draw: (v) => { const t = axTri(v); return merge(D({ lines: [{ p: ringAt(TOP), c: 'ha', w: 1.2 }, { p: ringAt(t.B), c: 'ecl', w: 1.2 }] }), abc(t), corner(t.A, t.B, t.C, 11, 'ink', 'A', 1.8), corner(t.B, t.A, t.C, 11, 'ink', 'B', 1.8)); } },
       { say: 'Put these in, one equation at a time. They are the sine rule, the five-part rule and the cosine rule. So one turn of the axes proves all three, for sides and angles of any size.', tex: lines(`\\sin B\\sin ${a}&=\\sin A\\sin ${b}`, `\\cos B\\sin ${a}&=\\cos ${b}\\sin ${c}-\\sin ${b}\\cos ${c}\\cos A`, `\\cos ${a}&=\\cos ${b}\\cos ${c}+\\sin ${b}\\sin ${c}\\cos A`), view: { az: 270, alt: 64 }, draw: (v) => { const t = axTri(v); return merge(abc(t), corner(t.A, t.B, t.C, 11, 'ink', 'A', 1.8), corner(t.B, t.A, t.C, 11, 'ink', 'B', 1.8)); } },
     ],
-    check: (v) => { const n = newAngles(v), p = parts(axTri(v)), t = 90 - p.a, s = 90 - p.B; return [
-      { name: 'First equation', left: cosd(s) * cosd(t), right: cosd(v.psi) * cosd(v.theta) }, { name: 'Second equation', left: sind(s) * cosd(t), right: sind(v.psi) * cosd(v.theta) * cosd(v.chi) + sind(v.theta) * sind(v.chi) }, { name: 'Third equation', left: sind(n.theta), right: -sind(v.psi) * cosd(v.theta) * sind(v.chi) + sind(v.theta) * cosd(v.chi) }]; },
+    check: (v) => { const n = measure(turnIn(v)), p = parts(axTri(v)), t = 90 - p.a, s = 90 - p.B; return [
+      { name: 'First equation', left: cosd(s) * cosd(t), right: cosd(v.psi) * cosd(v.theta) }, { name: 'Second equation', left: sind(s) * cosd(t), right: sind(v.psi) * cosd(v.theta) * cosd(v.chi) + sind(v.theta) * sind(v.chi) }, { name: 'Third equation', left: n.z1, right: -sind(v.psi) * cosd(v.theta) * sind(v.chi) + sind(v.theta) * cosd(v.chi) }]; },
   },
   {
     id: 'five', part: 'triangle', name: 'Five-part rule', tex: [`\\sin ${a}\\cos B=\\cos ${b}\\sin ${c}-\\sin ${b}\\cos ${c}\\cos A`], needs: ['cosine', 'axes'],
@@ -319,7 +314,7 @@ export const FORMULAS: Formula[] = [
     note: 'In summer, far from the equator, cos H₂ can be below −1. Then the Sun never gets 18° below the horizon and it is twilight all night.',
   },
   {
-    id: 'ecliptic', part: 'sky', short: '', name: 'Equatorial to ecliptic', tex: [lines(`\\cos ${la}\\cos ${be}&=\\cos ${al}\\cos ${de}`, `\\sin ${la}\\cos ${be}&=\\sin ${al}\\cos ${de}\\cos ${ep}+\\sin ${de}\\sin ${ep}`, `\\sin ${be}&=\\sin ${de}\\cos ${ep}-\\cos ${de}\\sin ${ep}\\sin ${al}`)], needs: ['axes', 'cosine'], see: ['ecliptic', 2],
+    id: 'ecliptic', part: 'sky', short: '', name: 'Equatorial to ecliptic', tex: [lines(`\\cos ${la}\\cos ${be}&=\\cos ${al}\\cos ${de}`, `\\sin ${la}\\cos ${be}&=\\sin ${al}\\cos ${de}\\cos ${ep}+\\sin ${de}\\sin ${ep}`, `\\sin ${be}&=\\sin ${de}\\cos ${ep}-\\cos ${de}\\sin ${ep}\\sin ${al}`)], needs: ['axes', 'cosine'], see: ['axes', 6],
     use: 'You have α and δ from a star list and want λ and β, or the other way round with −ε.', from: `Turn the axes around ${AR} by ε, or solve the triangle of the two poles.`,
     vars: [V('ra', al, 'Right ascension', 0, 359, 60, 'cel'), DEC(-60, 70, 45)], view: { az: 60, alt: 26 },
     proof: [

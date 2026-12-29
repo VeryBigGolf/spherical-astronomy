@@ -27,7 +27,7 @@ export function Home() {
 
       <section aria-labelledby="h-solve">
         <div className="head"><h2 id="h-solve">Solve with a triangle</h2></div>
-        <div className="four">{ids('use').map((id) => <Pick key={id} id={id} />)}</div>
+        <div className="five">{ids('use').map((id) => <Pick key={id} id={id} />)}</div>
       </section>
 
       <section aria-labelledby="h-try">

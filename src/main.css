@@ -149,6 +149,9 @@
   .given a > span:first-child { font-weight: 600; } .given .tex { grid-column: 1 / -1; order: 3; } .given .see { color: var(--text-muted); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
   .given a:hover .see { color: var(--text); } .given a:active { background: var(--border); }
   .card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; padding-block: 10px; border-block: 1px solid var(--border); } .card dt { color: var(--text-muted); } .card dd { font-weight: 550; }
+  .sums tbody td { font-size: 1rem; } .who td { white-space: nowrap; }
+  .sum { padding: 10px 12px; background: var(--sunken); border-radius: var(--radius-sm); font-size: 1rem; }
+  .become { display: grid; gap: 10px; padding-block: 10px; border-block: 1px solid var(--border); } .become li { display: grid; gap: 0; } .become li > .tex:first-child { color: var(--text-muted); } .become li > .tex:first-child [class*='k-'] { color: inherit; }
   .sys { width: 100%; border-collapse: collapse; } .sys th { text-align: left; font-weight: 550; } .sys thead th { color: var(--text-muted); font-weight: 400; } .sys td, .sys th { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--border); white-space: nowrap; } .sys td { font-weight: 550; }
   .how { display: grid; gap: 8px; margin-bottom: 10px; padding-left: 18px; list-style: decimal; }
   .inline-link { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; text-decoration-color: var(--border-strong); } .inline-link:hover { text-decoration-color: currentColor; } .inline-link:active { color: var(--text-muted); }

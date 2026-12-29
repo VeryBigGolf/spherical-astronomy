@@ -8,6 +8,7 @@ import { add, altazToVec, eclToVec, equatorialBasis, hadecToVec, scale, type Vec
 import { arc, sweep } from '../scene/curves';
 import { EARTH, earthShapes, GROUND } from '../scene/Earth';
 import type { TopicId } from '../topics';
+import { bothFrames, polarPoint, turned } from '../turn';
 
 type Ink = 'text' | 'f-hor' | 'f-ha' | 'f-x' | 'f-ecl' | 'f-cel' | 'text-subtle';
 interface Stroke { p: Vec3[]; c: Ink; w?: number; /** Inside the sphere: never hidden. */ in?: boolean }
@@ -34,6 +35,7 @@ function artOf(id: TopicId): Art {
       lines: [{ p: HOR, c: 'f-hor', w: 2.2 }, { p: eq, c: 'f-ha', w: 2.2 }, { p: sweep(0, 360, (l) => eclToVec(l, 0, phi, 100)), c: 'f-ecl', w: 2.2 }, { p: ringAt(G), c: 'f-cel', w: 2.2 }],
       dots: [{ at: Z, c: 'f-hor' }, { at: P, c: 'f-ha' }, { at: eclToVec(0, 90, phi, 100), c: 'f-ecl' }, { at: X, c: 'f-x', r: 4.4 }], names: [{ at: X, t: 'X', c: 'f-x', dx: 11, dy: 5 }],
     }; }
+    case 'axes': { const t = { psi: 50, theta: 42, chi: 28 }, f = turned(t.chi); return small({ ...bothFrames(t), names: [] }, { az: 228, alt: 22 }, [{ at: scale(TOP, 1.12), t: 'z', c: 'f-ha', dx: 9 }, { at: scale(f.z, 1.12), t: 'z′', c: 'f-ecl', dx: -10 }, { at: polarPoint(t.psi, t.theta), t: 'X', c: 'f-x', dx: 11 }]); }
     case 'ecliptic': { const S = star(62, 42), d = equatorEcliptic(2, { ra: 62, dec: 42, sunLon: 0 }, false); return small(merge({ ...d, names: [] }), { az: 50, alt: 26 }, [{ at: TOP, t: 'NCP', c: 'f-ha', dx: 14, dy: -11 }, { at: NEP, t: 'NEP', c: 'f-ecl', dx: -17, dy: -9 }, { at: S, t: 'X', c: 'f-x', dx: 11 }]); }
     case 'twilight': {
       const f = 25, dec = 10, at = (H: number) => hadecToVec(H, dec, f), H1 = 94.7, H2 = 114.9, p = equatorialBasis(f).P, level = sweep(0, 360, (A) => altazToVec(-18, A));

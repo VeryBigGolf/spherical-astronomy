@@ -2,7 +2,7 @@
 
 Interactive 3D spherical astronomy for students. It starts with what each line means, adds one idea at a time, folds any 3D view flat onto exam paper, and proves all 23 formulas step by step.
 
-**[Open the live app](https://verybiggolf.github.io/spherical-astronomy/)** · [Highlights](#highlights) · [Topics](#11-guided-topics) · [Formulas](#23-formulas-with-live-proofs) · [Run locally](#run-locally) · [Architecture](#project-structure)
+**[Open the live app](https://verybiggolf.github.io/spherical-astronomy/)** · [Highlights](#highlights) · [Topics](#12-guided-topics) · [Formulas](#23-formulas-with-live-proofs) · [Run locally](#run-locally) · [Architecture](#project-structure)
 
 [![3D celestial sphere showing the PZX triangle for Arcturus](docs/screenshots/sphere.png)](https://verybiggolf.github.io/spherical-astronomy/#all)
 *The full 3D sphere at [verybiggolf.github.io/spherical-astronomy/#all](https://verybiggolf.github.io/spherical-astronomy/#all) with Hipparcos stars, setting-circle sliders, and the PZX triangle for Arcturus.*
@@ -12,7 +12,7 @@ Interactive 3D spherical astronomy for students. It starts with what each line m
 ## Highlights
 
 ### Structured path from lines to triangles
-The landing page at [verybiggolf.github.io/spherical-astronomy/](https://verybiggolf.github.io/spherical-astronomy/) starts with a simple question (*Know what each line means, and the formulas follow*) and lays out 11 illustrated topics, a practice quiz, four live textbook figures, and all 23 proofs in order. A light/dark switch toggles between a white photographic-plate look and a low-glare dark mode.
+The landing page at [verybiggolf.github.io/spherical-astronomy/](https://verybiggolf.github.io/spherical-astronomy/) starts with a simple question (*Know what each line means, and the formulas follow*) and lays out 12 illustrated topics, a practice quiz, four live textbook figures, and all 23 proofs in order. A light/dark switch toggles between a white photographic-plate look and a low-glare dark mode.
 
 [![Landing page topic grid and formula index](docs/screenshots/home.png)](https://verybiggolf.github.io/spherical-astronomy/)
 
@@ -30,7 +30,7 @@ Every formula page pairs step-by-step KaTeX derivations on the left with a rotat
 
 ## Key Features
 
-### 11 Guided Topics
+### 12 Guided Topics
 Each topic opens with at most two sliders and introduces one line or angle per step, keeping the same ink color per coordinate frame across arcs, labels, sliders, and equations (horizontal in green, hour angle and declination in blue, right ascension and LST in plum, ecliptic in ochre, object X in vermilion).
 
 | Part | # | Topic | Focus | Live Link |
@@ -43,9 +43,10 @@ Each topic opens with at most two sliders and introduces one line or angle per s
 | | 6 | **The Sun's year** | Ecliptic obliquity ($\varepsilon = 23.4^\circ$), seasons, midnight Sun | [`#sun/1`](https://verybiggolf.github.io/spherical-astronomy/#sun/1) |
 | | 7 | **All the systems** | Horizontal, equatorial, ecliptic, and galactic coordinates side by side | [`#systems/1`](https://verybiggolf.github.io/spherical-astronomy/#systems/1) |
 | **Solve with a triangle** | 8 | **The triangle PZX** | Building and solving the fundamental astronomical triangle | [`#triangle/1`](https://verybiggolf.github.io/spherical-astronomy/#triangle/1) |
-| | 9 | **Equator and ecliptic** | Converting $(\alpha, \delta)$ and $(\lambda, \beta)$ and the Sun's right triangle | [`#ecliptic/1`](https://verybiggolf.github.io/spherical-astronomy/#ecliptic/1) |
-| | 10 | **Twilight** | Sunset to $6^\circ$, $12^\circ$, and $18^\circ$ depression below the horizon | [`#twilight/1`](https://verybiggolf.github.io/spherical-astronomy/#twilight/1) |
-| | 11 | **A tilted telescope** | Custom tilted frame and finding mount orientation from two stars | [`#mount/1`](https://verybiggolf.github.io/spherical-astronomy/#mount/1) |
+| | 9 | **Turning the axes** | One turn around a shared axis gives the formulas between any two systems, shown for equator and ecliptic and for horizon and equator | [`#axes/1`](https://verybiggolf.github.io/spherical-astronomy/#axes/1) |
+| | 10 | **Equator and ecliptic** | Converting $(\alpha, \delta)$ and $(\lambda, \beta)$ and the Sun's right triangle | [`#ecliptic/1`](https://verybiggolf.github.io/spherical-astronomy/#ecliptic/1) |
+| | 11 | **Twilight** | Sunset to $6^\circ$, $12^\circ$, and $18^\circ$ depression below the horizon | [`#twilight/1`](https://verybiggolf.github.io/spherical-astronomy/#twilight/1) |
+| | 12 | **A tilted telescope** | Custom tilted frame and finding mount orientation from two stars | [`#mount/1`](https://verybiggolf.github.io/spherical-astronomy/#mount/1) |
 
 ### Practice, Figures & Sandbox
 - **Quiz ([`#quiz`](https://verybiggolf.github.io/spherical-astronomy/#quiz))**: 9 problem types (`hourangle`, `sun`, `altitude`, `azimuth`, `upper`, `lower`, `setting`, `status`, `twilight`) with explicit answer formatting rules, starting hints, and full step-by-step solutions that pulse the answer arc on the sphere.
@@ -100,7 +101,8 @@ npm run build    # TypeScript check + single-file dist/index.html bundle
 - `src/astro/`: Pure maths with no rendering. `sphere.ts` (transforms, spherical triangle, rise/set, singular cases), `derive.ts` (worked KaTeX steps), `quiz.ts`, `format.ts`, `stars.ts`, `page.ts` (the paper projection and its inverse), `figures.ts` (textbook figures `9.8`, `9.9`, `9.11`, and `10.4` as live geometry), `mount.ts` and `mountMath.ts` (tilted base conversions and two-star alignment).
 - `src/scene/`: 3D WebGL scene. `Ink.tsx` (depth-aware line shader), `Labels.tsx` and `labelText.ts` (overlap-free label placement), `Rig.tsx` (camera and dragging), `fold.ts` (1.7 s sphere-to-paper fold), `save.ts` (SVG export), `Earth.tsx` (view from space), `Mount.tsx` (tilted telescope).
 - `src/words.ts`, `src/formulas.ts`, `src/lessons.ts`: Definitions, all 23 proofs with numerical checks, and lesson drawings built from `src/astro/drawing.ts`.
-- `src/topics.ts`: The 11 guided topics and `showOf()` visibility rules per step.
+- `src/turn.ts`: The turned axes, one drawing for the lesson, the proof and both real pairs of systems.
+- `src/topics.ts`: The 12 guided topics and `showOf()` visibility rules per step.
 - `src/ui/`, `src/store.ts`: Start page (`Home.tsx`), topic walkthrough (`Learn.tsx`), meanings, formulas and proofs (`Figure.tsx`), controls (`Controls.tsx`), quiz (`Quiz.tsx`), and state.
 - `DESIGN.md`, `design/design.json`: Design decisions, typography, and color tokens (`src/tokens.css`).
 

@@ -182,7 +182,7 @@ function Ground({ k, full }: { k: Inks; full: boolean }) {
 
 /** A lesson that needs only the ball: its drawing is all there is. */
 function BallWorld({ host }: { host: Cast['host'] }) {
-  const s = useStore(), k = useInks(), { topic, step, ball, ra, dec, sunLon, layers } = s, d = useMemo(() => drawingOf(s)!, [topic, step, ball, ra, dec, sunLon, layers]);
+  const s = useStore(), k = useInks(), { topic, step, ball, turn, ra, dec, lst, phi, sunLon, layers } = s, d = useMemo(() => drawingOf(s)!, [topic, step, ball, turn, ra, dec, lst, phi, sunLon, layers]);
   const labels = useMemo(() => { const l = drawnLabels(d); return layers.labels ? l : l.filter((x) => x.strong); }, [d, layers.labels]);
   return <><Drawn d={d} k={k} Fill={Fill} /><LabelPortal labels={labels} host={host} keep={useMemo(() => drawnPoints(d), [d])} lines={useMemo(() => drawnLines(d), [d])} /></>;
 }

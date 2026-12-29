@@ -10,6 +10,7 @@ import { act, mountOf, skyOf, useComputed, useStore } from '../store';
 import { angleAt, BALL, BANDS, twilightOf, twoPlaces } from '../lessons';
 import { type Extra, topicOf, TOPICS } from '../topics';
 import { AngleField, Proofs, Seg, Tex } from './bits';
+import { Legs, Parts, Pieces, Renamed, Swing, Three, Who } from './Axes';
 import { Knob } from './Knob';
 
 export const Chevron = () => <svg width="7" height="12" viewBox="0 0 7 12" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M6 1L1 6l5 5" /></svg>;
@@ -34,7 +35,7 @@ export function Learn() {
       </div>
       <div className="aside">
         {t.maths && <button className="link" aria-pressed={math} onClick={() => act.panel('math')}>{math ? 'Hide the maths' : 'Show the maths'}</button>}
-        {topic !== 'earth' && topic !== 'circles' && topic !== 'ecliptic' && <a className="link" href="#all">See every line</a>}
+        {topic !== 'earth' && topic !== 'circles' && topic !== 'ecliptic' && topic !== 'axes' && <a className="link" href="#all">See every line</a>}
       </div>
     </aside>
   );
@@ -172,4 +173,4 @@ function Dusk() {
   if (at > 1 && t.H2 === null) return <p className="fact warn">Here the Sun never gets {s.dip}° below the horizon on this date. Twilight lasts all night.</p>;
   return <p className="fact">{at === 1 ? <><span className="k-ha">H₁ = <b>{deg(t.H1, 1)}</b></span>, with δ = {deg(t.dec, 1)} for the Sun.</> : at === 2 ? <><span className="k-ha">H₂ = <b>{deg(t.H2!, 1)}</b></span>. At sunset it was H₁ = {deg(t.H1, 1)}.</> : <>H₂ − H₁ = {deg(t.H2! - t.H1, 1)}, so twilight lasts <b>{duration(t.dt!)}</b>.</>}</p>;
 }
-const EXTRA: Record<Extra, () => React.ReactNode> = { cut: () => <Cut />, gap: () => <Gap />, sum: () => <Sum />, lst: () => <StarTime />, card: () => <Card />, table: () => <Table />, eclTriangle: () => <EclTriangle />, sunTriangle: () => <SunTriangle />, dip: () => <Dip />, depth: () => <Depth />, twilight: () => <Dusk />, play: () => <Play />, day: () => <Day />, equal: () => <Equal />, readings: () => <Readings />, hints: () => <Hints />, equatorial: () => <Equatorial />, alone: () => <Alone /> };
+const EXTRA: Record<Extra, () => React.ReactNode> = { cut: () => <Cut />, gap: () => <Gap />, sum: () => <Sum />, lst: () => <StarTime />, card: () => <Card />, table: () => <Table />, eclTriangle: () => <EclTriangle />, sunTriangle: () => <SunTriangle />, dip: () => <Dip />, depth: () => <Depth />, twilight: () => <Dusk />, play: () => <Play />, day: () => <Day />, equal: () => <Equal />, readings: () => <Readings />, hints: () => <Hints />, equatorial: () => <Equatorial />, alone: () => <Alone />, legs: () => <Legs />, swing: () => <Swing />, pieces: () => <Pieces />, three: () => <Three />, who: () => <Who />, renamed: () => <Renamed />, parts: () => <Parts /> };

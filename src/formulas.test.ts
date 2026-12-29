@@ -7,10 +7,12 @@ import { FORMULAS, formulaOf, startValues, type Values } from './formulas';
 import { bare, drawingOf, twilightOf } from './lessons';
 import { act, useStore } from './store';
 import { TOPICS, topicOf } from './topics';
+import { measure, pieces, polarPoint, STEP, turnOf } from './turn';
 import { wordDrawing } from './ui/Meanings';
 import { WORDS } from './words';
 
-const tex = (t: string) => { expect(t).not.toMatch(/NaN|Infinity|undefined|null/); katex.renderToString(t, { throwOnError: true, trust: true, strict: false }); };
+const seen = new Set<string>();
+const tex = (t: string) => { if (seen.has(t)) return; seen.add(t); expect(t).not.toMatch(/NaN|Infinity|undefined|null/); katex.renderToString(t, { throwOnError: true, trust: true, strict: false }); };
 const sound = (d: Drawing, where: string) => {
   const all = [...d.lines.flatMap((l) => l.p), ...d.points.map((p) => p.at), ...d.areas.flatMap((a) => a.tri ?? a.edge!), ...d.names.flatMap((n) => (Array.isArray(n.at[0]) ? n.at : [n.at]) as number[][])];
   expect(all.length, where).toBeGreaterThan(0);
@@ -51,6 +53,30 @@ describe('the new lessons', () => {
       if (t.id === 'twilight' || (t.id === 'ecliptic' && i === 3)) for (const lon of [0, 45, 90, 130, 180, 200, 270, 330]) for (const phi of [-50, 0, 40, 60, 85]) { act.sun(lon); act.phi(phi); const d = drawingOf(useStore.getState())!; if (d.lines.length) sound(d, `${t.id} ${lon} ${phi}`); }
       expect(s.title.length).toBeLessThan(40);
     });
+  });
+  it('turned axes: the two pieces add up, on the drawing and by the formula', () => {
+    for (const psi of [10, 50, 80]) for (const theta of [10, 42, 70]) for (const chi of [0, 5, 28, 50]) {
+      const t = { psi, theta, chi }, m = measure(t), c = Math.cos((chi * Math.PI) / 180), s = Math.sin((chi * Math.PI) / 180);
+      expect(m.y1).toBeCloseTo(m.y * c + m.z * s, 12); expect(m.z1).toBeCloseTo(m.z * c - m.y * s, 12);
+      for (const part of ['y', 'z'] as const) sound(pieces(t, part), `pieces ${psi} ${theta} ${chi}`);
+      if (chi < 1) continue;
+      /* the bold bars of the drawing have the lengths that the text gives them */
+      const long = (part: 'y' | 'z') => pieces(t, part).lines.filter((l) => l.w === 5).map((l) => Math.hypot(...l.p[0].map((x, i) => x - l.p[1][i])));
+      const y = long('y'), z = long('z'); expect(y[0] + y[1]).toBeCloseTo(m.y1, 9); expect(y[1]).toBeCloseTo(y[2], 9); expect(z[0]).toBeCloseTo(m.z * c, 9); expect(z[1]).toBeCloseTo(m.y * s, 9); expect(z[3]).toBeCloseTo(Math.abs(m.z1), 9);
+    }
+  });
+  it('turned axes: with real names they give the known coordinates', () => {
+    act.learn('axes', STEP.ecliptic);
+    for (const ra of [0, 50, 130, 200, 300]) for (const dec of [-60, 0, 42]) {
+      act.set({ ra, dec }); const st = useStore.getState(), m = measure(turnOf(st.step, st)), e = equToEcl(ra, dec);
+      expect(m.theta1).toBeCloseTo(e.lat, 9); expect(Math.cos(((m.psi1 - e.lon) * Math.PI) / 180)).toBeCloseTo(1, 12); sound(drawingOf(st)!, `axes ${ra} ${dec}`);
+    }
+    act.learn('axes', STEP.horizon);
+    for (const phi of [-35, 5, 40, 80]) for (const H of [20, 45, 170, 300]) for (const dec of [-30, 20, 60]) {
+      act.phi(phi); act.dec(dec); act.H(H); const st = useStore.getState(), m = measure(turnOf(st.step, st));
+      expect(m.theta1).toBeCloseTo(dec, 8); expect(Math.cos(((m.psi1 - (90 - H)) * Math.PI) / 180)).toBeCloseTo(1, 12); sound(drawingOf(st)!, `axes ${phi} ${H} ${dec}`);
+    }
+    expect(polarPoint(0, 90)[2]).toBeCloseTo(1, 12);
   });
   it('twilight: the Sun is where the triangles say', () => {
     for (const phi of [-40, 0, 13.75, 45]) for (const lon of [0, 60, 200, 290]) for (const dip of [6, 12, 18] as const) {

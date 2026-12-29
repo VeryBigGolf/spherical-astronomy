@@ -5,9 +5,10 @@ import { deg } from './astro/format';
 import { acosd, add, altazToVec, cosd, eclToEqu, equatorialBasis, equToEcl, equToGal, galToEqu, hadecToVec, hourAngle, hourAngleAt, norm180, OBLIQUITY, scale, sind, separation, type Vec3 } from './astro/sphere';
 import type { State } from './store';
 import type { TopicId } from './topics';
+import { turning } from './turn';
 
 /** These lessons have no horizon: only a ball, with the pole of the drawing on top. */
-export const bare = (s: Pick<State, 'mode' | 'topic'>) => s.mode === 'learn' && (s.topic === 'circles' || s.topic === 'ecliptic');
+export const bare = (s: Pick<State, 'mode' | 'topic'>) => s.mode === 'learn' && (s.topic === 'circles' || s.topic === 'ecliptic' || s.topic === 'axes');
 /** Equatorial axes: x to ♈, y to 6h, z to the north celestial pole. */
 export const star = (ra: number, dec: number): Vec3 => [cosd(dec) * cosd(ra), cosd(dec) * sind(ra), sind(dec)];
 export const ecliptic = (lon: number, lat: number): Vec3 => { const e = eclToEqu(lon, lat); return star(e.ra, e.dec); };
@@ -132,7 +133,7 @@ export function galaxy(s: Pick<State, 'phi' | 'lst' | 'ra' | 'dec'>, values = tr
 export function drawingOf(s: State): Drawing | null {
   if (s.mode !== 'learn') return null;
   const v = s.layers.labels, by: Partial<Record<TopicId, () => Drawing | null>> = {
-    circles: () => circles(s.step, s.ball), ecliptic: () => equatorEcliptic(s.step, s, v), twilight: () => twilight(s.step, s, v), systems: () => (s.step === 5 ? galaxy(s, v) : null),
+    circles: () => circles(s.step, s.ball), axes: () => turning(s.step, s, v), ecliptic: () => equatorEcliptic(s.step, s, v), twilight: () => twilight(s.step, s, v), systems: () => (s.step === 5 ? galaxy(s, v) : null),
   };
   return by[s.topic]?.() ?? null;
 }

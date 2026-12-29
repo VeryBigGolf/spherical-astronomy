@@ -53,3 +53,4 @@ Weighed on paper, not drawn, because the brief fixed the tone: a brass armillary
 - 2026-12-29: The quiz states the form of the answer. Computed angles take 2 digits after the point and count as correct within 0.05°; sums along the meridian take whole degrees; times take hours and minutes or whole minutes.
 - 2026-12-29: Side S₁S₂ of the twilight drawing is marked as a small circle, because the sine and cosine rules do not hold for it.
 - 2026-12-28: The view from space draws the Earth at 0.56 of the sky's radius. It is not to scale: the sky is so far away that the direction to the pole is the same from everywhere on Earth, which step 4 says.
+- 2026-12-29: Turning the axes is one drawing with changing names (`src/turn.ts`). The star opens at the same place in the general and in the ecliptic step, so that a student sees that only the names change.
