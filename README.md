@@ -43,9 +43,9 @@ Each topic opens with at most two sliders and introduces one line or angle per s
 | | 6 | **The Sun's year** | Ecliptic obliquity ($\varepsilon = 23.4^\circ$), seasons, midnight Sun | [`#sun/1`](https://verybiggolf.github.io/spherical-astronomy/#sun/1) |
 | | 7 | **All the systems** | Horizontal, equatorial, ecliptic, and galactic coordinates side by side | [`#systems/1`](https://verybiggolf.github.io/spherical-astronomy/#systems/1) |
 | **Solve with a triangle** | 8 | **The triangle PZX** | Building and solving the fundamental astronomical triangle | [`#triangle/1`](https://verybiggolf.github.io/spherical-astronomy/#triangle/1) |
-| | 9 | **Turning the axes** | One turn around a shared axis gives the formulas between any two systems, shown for equator and ecliptic and for horizon and equator | [`#axes/1`](https://verybiggolf.github.io/spherical-astronomy/#axes/1) |
-| | 10 | **Equator and ecliptic** | Converting $(\alpha, \delta)$ and $(\lambda, \beta)$ and the Sun's right triangle | [`#ecliptic/1`](https://verybiggolf.github.io/spherical-astronomy/#ecliptic/1) |
-| | 11 | **Twilight** | Sunset to $6^\circ$, $12^\circ$, and $18^\circ$ depression below the horizon | [`#twilight/1`](https://verybiggolf.github.io/spherical-astronomy/#twilight/1) |
+| | 9 | **Equator and ecliptic** | Converting $(\alpha, \delta)$ and $(\lambda, \beta)$ and the Sun's right triangle | [`#ecliptic/1`](https://verybiggolf.github.io/spherical-astronomy/#ecliptic/1) |
+| | 10 | **Twilight** | Sunset to $6^\circ$, $12^\circ$, and $18^\circ$ depression below the horizon | [`#twilight/1`](https://verybiggolf.github.io/spherical-astronomy/#twilight/1) |
+| | 11 | **Turning the axes** | One turn around a shared axis gives the formulas between any two systems, shown for equator and ecliptic and for horizon and equator | [`#axes/1`](https://verybiggolf.github.io/spherical-astronomy/#axes/1) |
 | | 12 | **A tilted telescope** | Custom tilted frame and finding mount orientation from two stars | [`#mount/1`](https://verybiggolf.github.io/spherical-astronomy/#mount/1) |
 
 ### Practice, Figures & Sandbox

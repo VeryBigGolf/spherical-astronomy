@@ -111,21 +111,6 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
-    id: 'axes', part: 'use', name: 'Turning the axes', about: 'One turn gives the formulas between any two systems', maths: false,
-    steps: [
-      { title: 'One star, three lengths', say: 'Put three axes through the centre. x and y lie in the flat circle, and z points to its pole. Go along x, then along y, then straight up, and you are at the star X. The longitude ψ and the latitude θ tell you how far each time.', knobs: ['psi', 'theta'], extra: ['legs'], show: { bare: true } },
-      { title: 'Turn the axes', say: 'Hold the x-axis and turn the other two around it by the angle χ. The star does not move and its x stays the same. Only y and z get new values.', knobs: ['chi'], extra: ['swing'], show: { bare: true } },
-      { title: 'The new y, seen along x', say: 'Now the x-axis points at your eye, and the turn is a flat drawing. The steps y and z are the long sides of two right triangles, both with the angle χ. Along y′ their short sides lie one after the other, so add them.', knobs: ['chi'], extra: ['pieces'], show: { bare: true } },
-      { title: 'The new z', say: 'The same two triangles each have one more side, along z′. The step z takes you up, but the step y takes you down a little. So take it away.', knobs: ['chi'], extra: ['pieces'], show: { bare: true } },
-      { title: 'Now write angles', say: 'x′, y′ and z′ come from the new angles ψ′ and θ′ in the same way as before. Put the angles in on both sides. These three equations work for any two systems that share an axis.', knobs: ['chi'], extra: ['three'], show: { bare: true }, formulas: ['axes'] },
-      { title: 'Equator and ecliptic', say: 'These two circles cross at ♈︎, and both systems count from there. So ♈︎ is the x-axis, and the turn is the obliquity ε. The drawing is the same as before. Only the names are new.', knobs: ['ra', 'dec'], extra: ['who'], show: { bare: true } },
-      { title: 'New names, new formulas', say: 'Put the new names into the three equations. Now you have the formulas from equatorial to ecliptic, and you did not have to remember them.', knobs: ['ra', 'dec'], extra: ['renamed'], show: { bare: true }, formulas: ['ecliptic'] },
-      { title: 'Horizon and equator', say: 'These two circles cross at W and E, so take W as the x-axis. The poles Z and NCP are 90° − ϕ apart. A is counted from N and H from your meridian, so here the two longitudes are 270° − A and 90° − H.', knobs: ['phi', 'H', 'dec'], extra: ['who'], set: { phi: 40, dec: 20, H: 45 }, show: { bare: true } },
-      { title: 'The same three equations', say: 'Put these names in. cos (270° − A) is −sin A, and sin (90° − H) is cos H. The rest is as before, and you have the formulas between your own sky and the equator.', knobs: ['phi', 'H', 'dec'], extra: ['renamed'], show: { bare: true }, formulas: ['altitude', 'azimuth'] },
-      { title: 'The same turn is a triangle', say: 'Join the two poles and X. Every side and angle of this triangle is something you know. With them the three equations become the sine rule, the five-part rule and the cosine rule. So you can turn the axes or solve the triangle.', knobs: ['chi'], extra: ['parts'], show: { bare: true }, formulas: ['cosine', 'sine', 'five'] },
-    ],
-  },
-  {
     id: 'ecliptic', part: 'use', name: 'Equator and ecliptic', about: 'The triangle of the two poles, and the special case of the Sun', maths: false,
     steps: [
       { title: 'Two circles, two poles', say: 'Here the NCP is up. The ecliptic is tilted by the obliquity ε = 23.4°, so its pole, the NEP, is ε away from the NCP. The circles cross at ♈︎ and ♎︎.', knobs: [], show: { bare: true } },
@@ -141,6 +126,21 @@ export const TOPICS: Topic[] = [
       { title: 'The Sun sets', say: 'S₁ is the Sun on the horizon, so the side ZS₁ is 90°. The other two sides you know. The cosine rule gives the hour angle H₁.', knobs: ['phi', 'sun'], extra: ['twilight'], show: { poles: true, trail: true, tri: 1 }, formulas: ['rise'] },
       { title: 'Twilight ends', say: 'S₂ is the Sun below the horizon. Astronomical twilight ends at 18°, so the side ZS₂ is 90° + 18° = 108°. The same rule gives H₂.', knobs: ['phi', 'sun'], extra: ['dip', 'twilight'], show: { poles: true, trail: true, tri: 1 }, formulas: ['twilight'] },
       { title: 'How long did it take?', say: 'The Sun turned around the pole from H₁ to H₂, and 15° is one hour. Do not use the triangle PS₁S₂: its side from S₁ to S₂ is part of a small circle, so the sine and cosine rules do not work there.', knobs: ['phi', 'sun'], extra: ['dip', 'twilight'], show: { poles: true, trail: true, tri: 1 }, formulas: ['twilight', 'small'] },
+    ],
+  },
+  {
+    id: 'axes', part: 'use', name: 'Turning the axes', about: 'A harder trick: one turn gives the formulas between any two systems', maths: false,
+    steps: [
+      { title: 'One star, three lengths', say: 'Put three axes through the centre. x and y lie in the flat circle, and z points to its pole. Go along x, then along y, then straight up, and you are at the star X. The longitude ψ and the latitude θ tell you how far each time.', knobs: ['psi', 'theta'], extra: ['legs'], show: { bare: true } },
+      { title: 'Turn the axes', say: 'Hold the x-axis and turn the other two around it by the angle χ. The star does not move and its x stays the same. Only y and z get new values.', knobs: ['chi'], extra: ['swing'], show: { bare: true } },
+      { title: 'The new y, seen along x', say: 'Now the x-axis points at your eye, and the turn is a flat drawing. The steps y and z are the long sides of two right triangles, both with the angle χ. Along y′ their short sides lie one after the other, so add them.', knobs: ['chi'], extra: ['pieces'], show: { bare: true } },
+      { title: 'The new z', say: 'The same two triangles each have one more side, along z′. The step z takes you up, but the step y takes you down a little. So take it away.', knobs: ['chi'], extra: ['pieces'], show: { bare: true } },
+      { title: 'Now write angles', say: 'x′, y′ and z′ come from the new angles ψ′ and θ′ in the same way as before. Put the angles in on both sides. These three equations work for any two systems that share an axis.', knobs: ['chi'], extra: ['three'], show: { bare: true }, formulas: ['axes'] },
+      { title: 'Equator and ecliptic', say: 'These two circles cross at ♈︎, and both systems count from there. So ♈︎ is the x-axis, and the turn is the obliquity ε. The drawing is the same as before. Only the names are new.', knobs: ['ra', 'dec'], extra: ['who'], show: { bare: true } },
+      { title: 'New names, new formulas', say: 'Put the new names into the three equations. Now you have the formulas from equatorial to ecliptic, and you did not have to remember them.', knobs: ['ra', 'dec'], extra: ['renamed'], show: { bare: true }, formulas: ['ecliptic'] },
+      { title: 'Horizon and equator', say: 'These two circles cross at W and E, so take W as the x-axis. The poles Z and NCP are 90° − ϕ apart. A is counted from N and H from your meridian, so here the two longitudes are 270° − A and 90° − H.', knobs: ['phi', 'H', 'dec'], extra: ['who'], set: { phi: 40, dec: 20, H: 45 }, show: { bare: true } },
+      { title: 'The same three equations', say: 'Put these names in. cos (270° − A) is −sin A, and sin (90° − H) is cos H. The rest is as before, and you have the formulas between your own sky and the equator.', knobs: ['phi', 'H', 'dec'], extra: ['renamed'], show: { bare: true }, formulas: ['altitude', 'azimuth'] },
+      { title: 'The same turn is a triangle', say: 'Join the two poles and X. Every side and angle of this triangle is something you know. With them the three equations become the sine rule, the five-part rule and the cosine rule. So you can turn the axes or solve the triangle.', knobs: ['chi'], extra: ['parts'], show: { bare: true }, formulas: ['cosine', 'sine', 'five'] },
     ],
   },
   {

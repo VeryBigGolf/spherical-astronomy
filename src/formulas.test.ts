@@ -16,7 +16,7 @@ const tex = (t: string) => { if (seen.has(t)) return; seen.add(t); expect(t).not
 const sound = (d: Drawing, where: string) => {
   const all = [...d.lines.flatMap((l) => l.p), ...d.points.map((p) => p.at), ...d.areas.flatMap((a) => a.tri ?? a.edge!), ...d.names.flatMap((n) => (Array.isArray(n.at[0]) ? n.at : [n.at]) as number[][])];
   expect(all.length, where).toBeGreaterThan(0);
-  for (const v of all) expect(v.length === 3 && v.every(Number.isFinite), where).toBe(true);
+  expect(all.every((v) => v.length === 3 && v.every(Number.isFinite)), where).toBe(true);
   d.names.forEach((n) => n.tex && tex(n.tex));
 };
 /** The start, both ends of every slider, and all the corners of up to four of them. */
